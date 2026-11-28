@@ -13,9 +13,16 @@ import pandas as pd  # noqa: E402
 
 # Fixed method -> colour/marker mapping (validated categorical palette; markers are the
 # secondary encoding so identity never relies on colour alone).
-COLORS = {"straight": "#c62828", "planner_time": "#e07b00", "planner_energy": "#8e44ad", "rl": "#2e8b3e"}
-MARKERS = {"straight": "s", "planner_time": "^", "planner_energy": "D", "rl": "o"}
-LABELS = {"straight": "straight-line", "planner_time": "planner (time)",
+# Track D additions come first so that family() matches the longest prefix.
+COLORS = {"planner_time_full": "#8a5a00", "planner_energy_full": "#4a235a", "compensated_nom": "#7fa7d6",
+          "compensated": "#1f5fa8",
+          "straight": "#c62828", "planner_time": "#e07b00", "planner_energy": "#8e44ad", "rl": "#2e8b3e"}
+MARKERS = {"planner_time_full": ">", "planner_energy_full": "P", "compensated_nom": "<", "compensated": "v",
+           "straight": "s", "planner_time": "^", "planner_energy": "D", "rl": "o"}
+LABELS = {"planner_time_full": "planner (time), true field [privileged]",
+          "planner_energy_full": "planner (energy), true field [privileged]",
+          "compensated_nom": "current-compensated (nominal glide)", "compensated": "current-compensated",
+          "straight": "straight-line", "planner_time": "planner (time)",
           "planner_energy": "planner (energy)", "rl": "RL (PPO)"}
 INK, GRID = "#333333", "#e6e6e6"
 
@@ -146,6 +153,40 @@ def robustness_plot(summary: pd.DataFrame, noise_levels: dict[str, float], out: 
     axes[0].legend(fontsize=7, frameon=False, loc="center right", bbox_to_anchor=(1.0, 0.33))
     fig.suptitle("Robustness to noisy current observations (RL: 5 seeds, bars = std over seeds; "
                  "baselines read true currents)", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+
+
+def b_pareto_plot(summary: pd.DataFrame, condition: str, out: Path, title: str) -> None:
+    """Track D: time vs energy per method family across energy weights (labels = w_energy/w_time).
+
+    Means over the maps EVERY plotted method solves; RL error bars = std over training seeds.
+    """
+    s = summary[summary.condition == condition]
+    fig, ax = plt.subplots(figsize=(7.2, 5.2), dpi=150)
+    for fam in ("rl", "planner_energy", "compensated", "planner_energy_full", "straight", "planner_time"):
+        d = s[[family(m) == fam for m in s.method]].copy()
+        if d.empty:
+            continue
+        d["ratio"] = [float(m.rsplit("_r", 1)[-1]) if "_r" in m and m.rsplit("_r", 1)[-1][:1].isdigit()
+                      else np.nan for m in d.method]
+        d = d.sort_values("ratio")
+        hollow = fam.endswith("_full")
+        ax.errorbar(d.time_h_mean, d.energy_kJ_mean, xerr=d.time_h_std, yerr=d.energy_kJ_std,
+                    color=COLORS[fam], marker=MARKERS[fam], ms=7, lw=1 if len(d) > 1 else 0,
+                    ls=":" if hollow else "-", elinewidth=1, capsize=2, label=LABELS[fam],
+                    mec=COLORS[fam] if hollow else "white", mfc="white" if hollow else COLORS[fam])
+        for _, r in d.iterrows():
+            if not np.isnan(r.ratio) and fam in ("rl", "planner_energy"):
+                ax.annotate(f"{r.ratio:g}", (r.time_h_mean, r.energy_kJ_mean), xytext=(5, 4),
+                            textcoords="offset points", fontsize=7, color=COLORS[fam])
+    ax.set_xlabel("mean arrival time [h]", color=INK)
+    ax.set_ylabel("mean energy [kJ]", color=INK)
+    ax.set_title(f"{title}\nlabels = w_energy/w_time; n_common_maps = {int(s.n_common_maps.iloc[0])}; "
+                 "RL bars = std over seeds", fontsize=8)
+    _style(ax)
+    ax.legend(fontsize=7, frameon=False)
     fig.tight_layout()
     fig.savefig(out)
     plt.close(fig)

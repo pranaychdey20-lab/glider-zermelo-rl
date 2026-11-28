@@ -3,6 +3,7 @@
     python run_all.py            # no model needed: CSVs + trajectories -> summaries, figures, GIF/MP4
     python run_all.py --evaluate # re-run all evaluations from trained models (results/runs/*/model.zip)
     python run_all.py --full     # retrain everything, re-evaluate, re-record demos, then regenerate
+    python run_all.py --evaluate-b  # Track D (buoyancy model): run its evaluations (fresh split, once)
 
 Raw inputs: results/eval/*.csv (one row per episode), results/runs/*/episodes.csv
 (training logs), results/trajectories/*.npz (recorded demo trajectories).
@@ -26,7 +27,7 @@ from glider_rl import plots  # noqa: E402
 from glider_rl.animate import render_saved  # noqa: E402
 from glider_rl.evaluate import paired_ratios, summarize  # noqa: E402
 from glider_rl.experiments import PARETO_RATIOS, pareto_weights  # noqa: E402
-from glider_rl.utils import load_config  # noqa: E402
+from glider_rl.utils import bootstrap_ci, load_config  # noqa: E402
 
 RES = ROOT / "results"
 EVAL = RES / "eval"
@@ -163,11 +164,167 @@ def figures(s: pd.DataFrame, cfg: dict) -> None:
             print("wrote", p)
 
 
+# ------------------------------------------------------------------ Track D (buoyancy)
+BCFG = ROOT / "configs" / "buoyancy.yaml"
+B_MAIN = [f"b_main_s{s}" for s in MAIN_SEEDS]
+B_BASE = ("straight", "compensated", "compensated_nom", "planner_time", "planner_energy")
+B_PRIV = ("planner_time_full", "planner_energy_full")
+
+
+def bev(*args: str, kind: str | None = None) -> list[str]:
+    """One Track D evaluation job on the fresh test split (configs/buoyancy.yaml)."""
+    k = ["--kind", kind] if kind else []
+    return [sys.executable, "-m", "glider_rl.evaluate", "--config", str(BCFG), "--split", "fresh", *k, *args]
+
+
+def b_eval_jobs() -> list[list[str]]:
+    """Every Track D evaluation (pre-registered in docs/EVAL_PROTOCOL.md; run once)."""
+    jobs = [bev("--methods", *B_BASE, "random", "--condition", "b_main", "--out", str(EVAL / "b_main_baselines.csv")),
+            bev("--runs", *B_MAIN, "--condition", "b_main", "--out", str(EVAL / "b_main_rl.csv")),
+            bev("--methods", *B_PRIV, "--condition", "b_main", "--out", str(EVAL / "b_priv_baselines.csv")),
+            bev("--methods", *B_BASE, *B_PRIV, "--condition", "b_gyre", "--out", str(EVAL / "b_gyre_baselines.csv"),
+                kind="double_gyre"),
+            bev("--runs", *B_MAIN, "--condition", "b_gyre", "--out", str(EVAL / "b_gyre_rl.csv"), kind="double_gyre")]
+    for r in PARETO_RATIOS:
+        wt, we = pareto_weights(r)
+        runs = B_MAIN[:3] if r == 1.0 else [f"b_pareto_r{r:g}_s{s}" for s in SUB_SEEDS]
+        jobs.append(bev("--runs", *runs, "--rl-label", f"rl_r{r:g}", "--condition", "b_pareto",
+                        "--out", str(EVAL / f"b_pareto_r{r:g}_rl.csv")))
+        jobs.append(bev("--methods", "planner_energy", "compensated", "planner_energy_full", "--suffix", f"_r{r:g}",
+                        "--condition", "b_pareto", "--set", f"env.reward.w_time={wt}", f"env.reward.w_energy={we}",
+                        "--out", str(EVAL / f"b_pareto_r{r:g}_baselines.csv")))
+    return jobs
+
+
+def b_paired(df: pd.DataFrame, a: str, b: str, n_boot: int, cols=("time_s", "energy_J", "J")) -> dict:
+    """Paired comparison of method ``a`` against ``b`` (either may have several training seeds).
+
+    success_diff: per-map seed-averaged success a - b; ratios: per (seed of a, map) a / (seed-mean of b)
+    on maps where that seed of a and every seed of b succeed; mean +/- std over a's seeds and a
+    bootstrap CI over maps of the seed-averaged per-map ratio.
+    """
+    da, db = df[df.method == a], df[df.method == b]
+    sa, sb = da.groupby("map_seed").success.mean(), db.groupby("map_seed").success.mean()
+    diff = (sa - sb).dropna()
+    out = {"method": a, "ref": b, "n_seeds": da.train_seed.nunique(), "success_a": float(sa.mean()),
+           "success_ref": float(sb.mean()), "success_diff": float(diff.mean())}
+    out["success_diff_ci_lo"], out["success_diff_ci_hi"] = bootstrap_ci(diff.values, n_boot)
+    ok_b = db.groupby("map_seed").success.all()
+    ref = db.groupby("map_seed")[list(cols)].mean()
+    d = da[da.success & da.map_seed.map(ok_b).fillna(False).astype(bool)].copy()
+    out["n_maps"] = d.map_seed.nunique()
+    for c in cols:
+        d[c + "_ratio"] = d[c].values / d.map_seed.map(ref[c]).values
+        per_seed = d.groupby("train_seed")[c + "_ratio"].mean()
+        out[f"{c}_ratio_mean"] = float(per_seed.mean()) if len(per_seed) else np.nan
+        out[f"{c}_ratio_std"] = float(per_seed.std(ddof=1)) if len(per_seed) > 1 else 0.0
+        out[f"{c}_ratio_ci_lo"], out[f"{c}_ratio_ci_hi"] = bootstrap_ci(
+            d.groupby("map_seed")[c + "_ratio"].mean().values, n_boot)
+    return out
+
+
+def b_verdict(r: dict) -> str:
+    """Pre-registered decision rule (EVAL_PROTOCOL.md, Track D question 1)."""
+    if r["success_diff_ci_hi"] < 0 or r["J_ratio_ci_lo"] > 1:
+        return "ref better"
+    if r["J_ratio_ci_hi"] < 1:   # success not lower (CI reaches 0 or above) and objective lower
+        return "method better"
+    return "no significant difference"
+
+
+def b_load(*names: str, condition: str | None = None) -> pd.DataFrame:
+    df = load(*names, condition=condition)
+    if not df.empty and "R_time" in df:
+        df["J"] = -(df.R_time + df.R_energy)   # weighted time+energy objective of the run's weights
+    return df
+
+
+def b_summaries(n_boot: int) -> pd.DataFrame | None:
+    """Track D tables: results/b_summary.csv, b_paired.csv, b_tradeoff.csv, b_glide.csv."""
+    if not (EVAL / "b_main_baselines.csv").exists():
+        return None
+    base = b_load("b_main_baselines.csv")
+    rl = b_load("b_main_rl.csv")
+    priv = b_load("b_priv_baselines.csv")
+    gyre = b_load("b_gyre_baselines.csv", "b_gyre_rl.csv")
+    parts = {"b_main": pd.concat([base, rl], ignore_index=True),
+             "b_privileged": pd.concat([base[base.method != "random"], rl, priv], ignore_index=True),
+             "b_gyre": gyre[~gyre.method.isin(B_PRIV)],
+             "b_gyre_privileged": gyre}
+    pareto_files = [f"b_pareto_r{r:g}_{k}.csv" for r in PARETO_RATIOS for k in ("rl", "baselines")]
+    par = b_load(*pareto_files)
+    if not par.empty:
+        parts["b_pareto"] = pd.concat([base[base.method.isin(["straight", "planner_time"])], par], ignore_index=True)
+    summ = []
+    for cond, d in parts.items():
+        if d.empty:
+            continue
+        summ.append(summarize(d.assign(condition=cond), n_boot=n_boot))
+    s = pd.concat(summ, ignore_index=True)
+    s.to_csv(RES / "b_summary.csv", index=False)
+    # paired comparisons + pre-registered verdicts
+    pairs = []
+    for cond in ("b_main", "b_privileged", "b_gyre", "b_gyre_privileged"):
+        d = parts[cond]
+        if (d.method == "rl").any():
+            for ref in [m for m in d.method.unique() if m not in ("rl", "random")]:
+                pairs.append({"condition": cond, **b_paired(d, "rl", ref, n_boot)})
+        if cond == "b_main":   # baselines among themselves (context)
+            for a, ref in (("planner_energy", "planner_time"), ("compensated", "straight"),
+                           ("planner_energy", "compensated")):
+                pairs.append({"condition": cond, **b_paired(d, a, ref, n_boot)})
+    pt = pd.DataFrame(pairs)
+    if not pt.empty:
+        pt["verdict"] = [b_verdict(r) for r in pt.to_dict("records")]
+        pt.to_csv(RES / "b_paired.csv", index=False)
+    # pre-registered question 2: is there a genuine time-energy trade-off within a family?
+    if "b_pareto" in parts:
+        d = parts["b_pareto"]
+        rows = []
+        for fam in ("rl", "planner_energy", "compensated", "planner_energy_full"):
+            ms = [f"{fam}_r{r:g}" for r in PARETO_RATIOS if (d.method == f"{fam}_r{r:g}").any()]
+            for i, a in enumerate(ms):
+                for b in ms[i + 1:]:
+                    r = b_paired(d, a, b, n_boot, cols=("time_s", "energy_J"))
+                    faster_costlier = r["time_s_ratio_ci_hi"] < 1 and r["energy_J_ratio_ci_lo"] > 1
+                    slower_cheaper = r["time_s_ratio_ci_lo"] > 1 and r["energy_J_ratio_ci_hi"] < 1
+                    rows.append({"family": fam, **r, "genuine_tradeoff": faster_costlier or slower_cheaper})
+        pd.DataFrame(rows).to_csv(RES / "b_tradeoff.csv", index=False)
+    # glide angles actually flown
+    allb = pd.concat([parts["b_main"], priv, par if not par.empty else None], ignore_index=True)
+    g = allb.groupby("method").agg(glide_mean_deg=("glide_mean_deg", "mean"), glide_std_deg=("glide_mean_deg", "std"),
+                                   n=("glide_mean_deg", "size")).reset_index()
+    g.to_csv(RES / "b_glide.csv", index=False)
+    return s
+
+
+def b_figures(s: pd.DataFrame) -> None:
+    """Track D figures (b_*.png)."""
+    runs = RES / "runs"
+    groups = {"buoyancy main (w_t=w_e=1)": sorted(runs.glob("b_main_s*"))}
+    for r in (0, 16):
+        groups[f"buoyancy w_e/w_t={r}"] = sorted(runs.glob(f"b_pareto_r{r}_s*"))
+    groups = {k: [p for p in v if (p / "episodes.csv").exists()] for k, v in groups.items()}
+    groups = {k: v for k, v in groups.items() if v}
+    if groups:
+        plots.training_curves(groups, FIG / "b_training_curves.png")
+    titles = {"b_main": "Buoyancy model, fresh test maps 400000-400199; same information for RL and planners",
+              "b_privileged": "Buoyancy model: + planners on the TRUE field [privileged, separate experiment]",
+              "b_gyre": "Buoyancy model, held-out double gyre (fresh seeds); RL = 5 seeds"}
+    for cond, title in titles.items():
+        if (s.condition == cond).any():
+            plots.results_bars(s, cond, FIG / f"b_results_{cond[2:]}.png", title)
+    if (s.condition == "b_pareto").any():
+        plots.b_pareto_plot(s, "b_pareto", FIG / "b_pareto.png",
+                            "Buoyancy model: time vs energy on fresh test maps (RL 3 seeds per weight)")
+
+
 def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--evaluate", action="store_true", help="re-run evaluations from trained models")
     ap.add_argument("--full", action="store_true", help="retrain + re-evaluate + re-record demos")
+    ap.add_argument("--evaluate-b", action="store_true", help="Track D: run the buoyancy-model evaluations")
     args = ap.parse_args()
     py = sys.executable
     if args.full:
@@ -177,7 +334,18 @@ def main() -> None:
         for job in eval_jobs():
             print(" ".join(job[2:]), flush=True)
             subprocess.run(job, check=True)
+    if args.evaluate_b:
+        for job in b_eval_jobs():
+            out = Path(job[job.index("--out") + 1])
+            if out.exists():   # evaluated once: never overwrite a test-split result
+                print("exists, skipped:", out.name)
+                continue
+            print(" ".join(job[2:]), flush=True)
+            subprocess.run(job, check=True)
     cfg = load_config()
+    bs = b_summaries(cfg["eval"]["n_bootstrap"])
+    if bs is not None:
+        b_figures(bs)
     s = summaries(cfg["eval"]["n_bootstrap"])
     print(s[s.condition == "main"].to_string())
     figures(s, cfg)
