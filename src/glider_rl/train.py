@@ -6,6 +6,13 @@ Usage:
 Writes to results/runs/<run>/: config.yaml, model.zip (git-ignored), episodes.csv
 (one row per finished training episode), progress.csv (SB3 logger) and TensorBoard
 events in results/tb/<run>.
+
+Optional (Track D, ``ppo.normalize_obs`` / ``ppo.val_every``): observation normalisation
+(SB3 VecNormalize; statistics saved as ``<model>_vecnorm.npz``) and validation-based
+checkpoint selection: every ``val_every`` steps the deterministic policy is run on the
+first ``val_maps`` validation maps (splits.val, never test maps) and the checkpoint with
+the highest mean episode return (the training objective) is kept as val_model.zip;
+val_log.csv records every check.
 """
 from __future__ import annotations
 
@@ -22,9 +29,70 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.logger import configure
+from stable_baselines3.common.vec_env import VecNormalize
 
 from .env import GliderEnv
-from .utils import RESULTS_DIR, load_config
+from .utils import RESULTS_DIR, load_config, split_seeds
+
+
+def save_vecnorm(venv: VecNormalize | None, path: Path) -> None:
+    """Store observation-normalisation statistics (plain npz, read by evaluate.rl_policy)."""
+    if venv is not None:
+        np.savez(path, mean=venv.obs_rms.mean, var=venv.obs_rms.var, clip=venv.clip_obs, eps=venv.epsilon)
+
+
+class ValSelector(BaseCallback):
+    """Every ``every`` steps: deterministic return on validation maps; keep the best checkpoint."""
+
+    def __init__(self, cfg: dict[str, Any], out: Path, every: int, n_maps: int) -> None:
+        super().__init__()
+        self.cfg, self.out, self.every = cfg, out, every
+        self.maps = split_seeds(cfg, "val")[:n_maps]
+        self.env = GliderEnv(cfg, map_seeds=self.maps)
+        self.best = -np.inf
+        self.next_at = every
+        self.rows: list[dict[str, Any]] = []
+
+    def _evaluate(self) -> dict[str, float]:
+        vn = self.model.get_vec_normalize_env()
+        rets, succ = [], []
+        for m in self.maps:
+            obs, _ = self.env.reset(seed=int(m), options={"map_seed": int(m)})
+            total = 0.0
+            while True:
+                o = vn.normalize_obs(obs) if vn is not None else obs
+                obs, r, term, trunc, info = self.env.step(self.model.predict(o, deterministic=True)[0])
+                total += r
+                if term or trunc:
+                    break
+            rets.append(total)
+            succ.append(info["episode_metrics"]["success"])
+        return {"val_return": float(np.mean(rets)), "val_success": float(np.mean(succ))}
+
+    def _on_step(self) -> bool:
+        if self.num_timesteps >= self.next_at:
+            self.next_at += self.every
+            self._check()
+        return True
+
+    def _check(self) -> None:
+        res = {"timesteps": self.num_timesteps, **self._evaluate()}
+        res["selected"] = res["val_return"] > self.best
+        if res["selected"]:
+            self.best = res["val_return"]
+            self.model.save(self.out / "val_model.zip")
+            save_vecnorm(self.model.get_vec_normalize_env(), self.out / "val_model_vecnorm.npz")
+        self.rows.append(res)
+        with open(self.out / "val_log.csv", "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(res))
+            w.writeheader()
+            w.writerows(self.rows)
+        self.logger.record("val/return", res["val_return"])
+        self.logger.record("val/success", res["val_success"])
+
+    def _on_training_end(self) -> None:
+        if not self.rows or self.rows[-1]["timesteps"] != self.num_timesteps:
+            self._check()   # always consider the final model too
 
 
 class EpisodeLogger(BaseCallback):
@@ -81,6 +149,8 @@ def train(cfg: dict[str, Any], seed: int, run: str, timesteps: int) -> Path:
     with open(out / "config.yaml", "w", encoding="utf-8") as fh:
         yaml.safe_dump({**cfg, "train_seed": seed, "timesteps": timesteps}, fh, sort_keys=False)
     venv = make_vec_env(lambda: GliderEnv(cfg, split="train"), n_envs=p["n_envs"], seed=seed)
+    if p.get("normalize_obs", False):
+        venv = VecNormalize(venv, norm_obs=True, norm_reward=False, clip_obs=10.0, gamma=p["gamma"])
     model = PPO("MlpPolicy", venv, seed=seed, device="cpu", verbose=0,
                 n_steps=p["n_steps"], batch_size=p["batch_size"], n_epochs=p["n_epochs"],
                 learning_rate=learning_rate(p), target_kl=p["target_kl"],
@@ -89,8 +159,12 @@ def train(cfg: dict[str, Any], seed: int, run: str, timesteps: int) -> Path:
                 policy_kwargs={"net_arch": list(p["net_arch"]), "log_std_init": p["log_std_init"]})
     model.set_logger(configure(str(out), ["csv", "tensorboard"]))
     t0 = time.time()
-    model.learn(total_timesteps=timesteps, callback=EpisodeLogger(out / "episodes.csv"))
+    callbacks: list[BaseCallback] = [EpisodeLogger(out / "episodes.csv")]
+    if int(p.get("val_every", 0)) > 0:
+        callbacks.append(ValSelector(cfg, out, int(p["val_every"]), int(p.get("val_maps", 100))))
+    model.learn(total_timesteps=timesteps, callback=callbacks)
     model.save(out / "model.zip")
+    save_vecnorm(venv if isinstance(venv, VecNormalize) else None, out / "model_vecnorm.npz")
     (out / "train_time_s.txt").write_text(f"{time.time() - t0:.1f}\n")
     return out
 

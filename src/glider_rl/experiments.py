@@ -5,6 +5,7 @@ Usage:
     python -m glider_rl.experiments --group pareto ablations --parallel 4
     python -m glider_rl.experiments --group long --parallel 5   # extra: 6M-step main runs
     python -m glider_rl.experiments --group stable --parallel 5 # extra: LR decay + target KL
+    python -m glider_rl.experiments --group b_main b_pareto --parallel 4   # Track D buoyancy study
     python -m glider_rl.experiments --list
 
 Each run is ``python -m glider_rl.train --run <name> --seed <s> --set ...`` in its own
@@ -19,10 +20,11 @@ import sys
 import time
 from dataclasses import dataclass, field
 
-from .utils import RESULTS_DIR, load_config
+from .utils import REPO_ROOT, RESULTS_DIR, load_config
 
 PARETO_RATIOS = (0.0, 0.25, 1.0, 4.0, 16.0)   # w_energy / w_time, with w_time + w_energy = 2
 LONG_TIMESTEPS = 6_000_000                     # extra experiment: 3x the main budget
+BUOYANCY_CONFIG = REPO_ROOT / "configs" / "buoyancy.yaml"   # Track D (stable PPO + obs norm + val selection)
 
 
 @dataclass
@@ -34,6 +36,7 @@ class Run:
     overrides: list[str] = field(default_factory=list)
     group: str = "main"
     timesteps: int | None = None   # None -> ppo.total_timesteps
+    config: str | None = None      # None -> configs/default.yaml
 
 
 def pareto_weights(ratio: float) -> tuple[float, float]:
@@ -58,6 +61,15 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
     runs += [Run(f"long_s{s}", s, [], "long", LONG_TIMESTEPS) for s in range(n_main_seeds)]
     runs += [Run(f"stable_s{s}", s, ["ppo.lr_schedule=linear", "ppo.target_kl=0.02"], "stable")
              for s in range(n_main_seeds)]
+    # Track D: buoyancy model. Main weight (ratio 1) 5 seeds; other Pareto weights 3 seeds.
+    bc = str(BUOYANCY_CONFIG)
+    runs += [Run(f"b_main_s{s}", s, [], "b_main", config=bc) for s in range(n_main_seeds)]
+    for r in PARETO_RATIOS:
+        if r == 1.0:
+            continue   # = b_main seeds 0-2
+        wt, we = pareto_weights(r)
+        runs += [Run(f"b_pareto_r{r:g}_s{s}", s, [f"env.reward.w_time={wt}", f"env.reward.w_energy={we}"],
+                     "b_pareto", config=bc) for s in range(n_seeds)]
     return runs
 
 
@@ -71,6 +83,8 @@ def launch(runs: list[Run], parallel: int, timesteps: int | None) -> None:
         while todo and len(active) < parallel:
             r = todo.pop(0)
             cmd = [sys.executable, "-m", "glider_rl.train", "--run", r.name, "--seed", str(r.seed)]
+            if r.config:
+                cmd += ["--config", r.config]
             if timesteps or r.timesteps:
                 cmd += ["--timesteps", str(timesteps or r.timesteps)]
             if r.overrides:
@@ -88,7 +102,7 @@ def launch(runs: list[Run], parallel: int, timesteps: int | None) -> None:
 def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable"])
+    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto"])
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--timesteps", type=int, default=None, help="override ppo.total_timesteps")
     ap.add_argument("--list", action="store_true")

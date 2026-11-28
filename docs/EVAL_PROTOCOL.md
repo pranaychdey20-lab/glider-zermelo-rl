@@ -43,3 +43,23 @@ success (goal within 1 km before 400 steps and without leaving the domain), arri
 
 ## Confirmatory split (added 2026-11-18 07:58 IST, before any evaluation on it)
 - `confirm`: map seeds 200000-200199 (200 maps, same eddy/jet mixture), never used before. Evaluated exactly once with: straight, planner_time, planner_energy, `main` (5 seeds) and `stable` (5 seeds), same summary recipe. Purpose: an unbiased check of the `stable` variant, which was designed after the test results were known. Whatever the outcome, it is reported.
+
+## Track D: buoyancy-pump energy model study (pre-registered 2026-11-28 ~21:45 UTC, before any evaluation on its test split)
+Config: `configs/buoyancy.yaml` (energy_model buoyancy; model and parameter sources in docs/ASSUMPTIONS.md "Track D"). Nothing below has been evaluated on seeds 400000-400199 when this was written. Development so far used only validation maps (results/eval/b_dev_val_baselines.csv: baselines on 10000-10099; a 400k-step PPO pilot `diag_b_pilot` on validation).
+
+**Splits.** train 0-9999 (uniform per reset); validation 10000-10099 (design decisions and checkpoint selection only); TEST = `fresh` 400000-400199 (200 maps, same eddy/jet mixture), evaluated ONCE per final model. Seeds 100000-100199 and 200000-200199 (already used by Track A) are not used for anything in Track D. Held-out field: seeds 400000-400199 with the field forced to the double gyre (never in training).
+
+**Information (fairness).** Main comparison: RL and planners get the same information: an 11 x 11 coarse current map of the whole domain (5 km spacing) plus the local current at the glider (RL additionally sees its 5 x 5 local patch; the planner's follower reads the local current). Planners plan on the coarse map (`planner.field_info: coarse`). A separate, labelled experiment `privileged` adds the planners planning on the true 1 km field (`planner_time_full`, `planner_energy_full`). No forecast or look-ahead experiment is run.
+
+**Methods.** `straight` (nominal glide 20.7 deg); `compensated` (local-current crab heading + local glide choice, same weights) and `compensated_nom` (nominal glide); `planner_time` (w_energy = 0) and `planner_energy` (same weights as RL), both choosing the glide per edge from 5 levels with the same energy model; `random` (sanity, unpaired); `rl` = PPO, deterministic actions, checkpoint selected by mean validation return on maps 10000-10099 (checked every 200k steps and at the end; the final model is a candidate too).
+
+**Training.** PPO 2M steps, "stable" settings (linear LR decay + target_kl 0.02) + observation normalisation (VecNormalize, obs only) + validation checkpoint selection; all other PPO settings as Track A. Main weight (w_time = w_energy = 1): 5 seeds (0-4). Pareto weights w_energy/w_time in {0, 0.25, 4, 16} (w_time + w_energy = 2): 3 seeds (0-2); ratio 1 reuses main seeds 0-2.
+
+**Metrics and aggregation.** As in the Track A protocol (success; time / energy / path on maps every compared method solves, strict pairing; energy ratio vs straight; mean +/- std over seeds; 95% percentile bootstrap over maps, 2000 resamples). Added: the weighted objective J = w_time T/T_scale + w_energy E/E_scale per episode (= -(R_time + R_energy)), and paired per-map ratios RL / planner_energy (time, energy, J) on maps both solve.
+
+**Pre-registered questions and decision rules.**
+1. *Does RL beat the planner (main weight, same information)?* "RL beats planner_energy" is claimed only if (a) RL success is not lower (bootstrap CI of the per-map success difference RL - planner includes or exceeds 0) AND (b) the paired objective ratio J_RL / J_planner on maps both solve has a 95% CI entirely below 1. "Planner beats RL" if the success-difference CI is entirely below 0 or the J-ratio CI is entirely above 1. Otherwise "no significant difference". Same rule for RL vs straight and vs compensated.
+2. *Is there a genuine time-energy trade-off?* Yes if, among the Pareto points of the same method family (planner_energy at the 5 weights; RL at the 5 weights), there are two points A, B such that on maps both solve A's time ratio A/B has a CI below 1 and its energy ratio A/B has a CI above 1. Reported separately for planner and RL.
+3. *Pareto comparison.* Time-vs-energy figure (mean over common maps) for RL, planner_energy, compensated (each at the 5 weights) and straight; planner_energy_full shown as a labelled privileged reference.
+4. *Held-out double gyre:* all baselines and the 5 main RL seeds, same summary; no decision rule (descriptive).
+Whatever the outcome, it is reported. Any deviation from this entry will be dated in docs/ASSUMPTIONS.md.

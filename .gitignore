@@ -14,3 +14,4 @@ tensorboard/
 results/checkpoints/
 results/tb/
 scratch/
+results/runs/*/*.npz

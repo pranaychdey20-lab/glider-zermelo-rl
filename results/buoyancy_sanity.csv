@@ -1,0 +1,20 @@
+check,quantity,model,reference,rel_diff_pct,source,role
+L&G Table II,alpha at 30 deg [deg],6.259514484401965,6.3,-0.6426272317148384,Leonard & Graver 2001 Table II,code check
+L&G Table II,V at 30 deg [m/s],0.3024693329291383,0.3,0.8231109763794375,Leonard & Graver 2001 Table II,code check
+L&G Table II,alpha at 45 deg [deg],3.4440845410666268,3.5,-1.5975845409535212,Leonard & Graver 2001 Table II,code check
+L&G Table II,V at 45 deg [m/s],0.3684613647907218,0.37,-0.41584735385897736,Leonard & Graver 2001 Table II,code check
+Spray cycle,horizontal speed [m/s],0.26,0.26,0.0,Rudnick & Cole 2011 (from abstract),calibrated (exact by construction)
+Spray cycle,range per 1000 m cycle [km],5.3,5.3,0.0,Rudnick & Cole 2011 (from abstract),geometry (exact by construction)
+Spray cycle,cycle time [h],5.662393162393161,5.6,1.1141636141635944,Rudnick & Cole 2011 (from abstract),follows from speed+geometry (not independent)
+Petrel-L model of Yang 2022,cycle time at the same glide angle [min],356.7824249661354,327.0,9.107775219001654,Yang 2022 sec. 7 / Table 3,independent check (other glider)
+Petrel-L model of Yang 2022,horizontal speed [m/s],0.2551975479415562,0.27844036697247704,-8.347503375190684,Yang 2022 sec. 7 / Table 3,independent check (other glider)
+Petrel-L sea-trial average,cycle time at the same glide angle [min],326.5123741568926,340.0,-3.966948777384536,Yang 2022 sec. 7 / Table 3,independent check (other glider)
+Petrel-L sea-trial average,horizontal speed [m/s],0.2637980675487213,0.25333333333333335,4.1308161376531425,Yang 2022 sec. 7 / Table 3,independent check (other glider)
+Petrel-L Fig. 10a,"range per energy at 0.5 W, Petrel-L glide [m/J]",0.13626222325077939,0.15,-9.15851783281374,Yang 2022 Fig. 10a (read off plot),E0 fitted to these points (not independent)
+Petrel-L Fig. 10a,"range per energy at 0.5 W, our nominal glide [m/J]",0.1339038104809427,0.15,-10.730793012704874,Yang 2022 Fig. 10a (read off plot),E0 fitted to these points (not independent)
+Petrel-L Fig. 10a,"range per energy at 1 W, Petrel-L glide [m/J]",0.10754934405517437,0.11,-2.2278690407505732,Yang 2022 Fig. 10a (read off plot),E0 fitted to these points (not independent)
+Petrel-L Fig. 10a,"range per energy at 1 W, our nominal glide [m/J]",0.1064835230106363,0.11,-3.196797263057915,Yang 2022 Fig. 10a (read off plot),E0 fitted to these points (not independent)
+Petrel-L Fig. 10a,"range per energy at 2 W, Petrel-L glide [m/J]",0.07566247841442747,0.078,-2.996822545605808,Yang 2022 Fig. 10a (read off plot),E0 fitted to these points (not independent)
+Petrel-L Fig. 10a,"range per energy at 2 W, our nominal glide [m/J]",0.07554423117123857,0.078,-3.1484215753351688,Yang 2022 Fig. 10a (read off plot),E0 fitted to these points (not independent)
+Petrel-L Fig. 10a,"range per energy at 3.5 W, Petrel-L glide [m/J]",0.05237140330147874,0.058,-9.704477066415967,Yang 2022 Fig. 10a (read off plot),E0 fitted to these points (not independent)
+Petrel-L Fig. 10a,"range per energy at 3.5 W, our nominal glide [m/J]",0.05261355489829273,0.058,-9.286974313288399,Yang 2022 Fig. 10a (read off plot),E0 fitted to these points (not independent)
