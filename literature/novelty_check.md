@@ -1,75 +1,43 @@
-# Novelty check: is there already an open-source RL glider/AUV navigation environment in ocean currents?
+# Novelty check: existing open-source RL glider/AUV navigation in ocean currents
 
-Date of search: 2026-11-17/18 (UTC). Paper IDs (R7, C6, ...) refer to `papers_table.md`.
+Written on 2026-11-28 (updated the same day after OpenAlex/Crossref searches across publishers). The GitHub searches and README reads were done on 2026-11-17/18 in this session and **were not repeated today**; the arXiv paper checks (items marked "read") were done today. GitHub search matches names, descriptions and topics only, so "not found" means "not found by this search".
 
-## How I searched
+## What I searched
+- GitHub repository search (API): queries such as `underwater glider reinforcement learning`, `zermelo reinforcement learning`, `navigation vortical flow reinforcement`, `double gyre reinforcement`, `auv gym environment`, `underwater gymnasium`, `microswimmer reinforcement`, `glider path planning`, `MarineGym`, `OceanPlatformControl`. README text of relevant hits read through raw.githubusercontent.com.
+- arXiv searches and full-text reads for the papers below (today).
+- OpenAlex and Crossref searches across publishers (IEEE, Elsevier, Springer, Wiley, Frontiers and others), restricted to 2023 onward for the recent set. Google Scholar blocks automated queries and IEEE Xplore rejects them, so I used OpenAlex/Crossref records for IEEE papers; abstracts of Elsevier papers could not be retrieved.
 
-- **GitHub:** repository search through the GitHub API (this worked from the container). About 30 queries, including: `underwater glider reinforcement learning`, `glider ocean current reinforcement`, `auv ocean current reinforcement learning`, `zermelo reinforcement learning`, `zermelo navigation`, `zermelo ppo`, `navigation vortical flow reinforcement`, `flow navigation reinforcement learning`, `energy efficient navigation flow`, `navigation double gyre`, `double gyre reinforcement`, `ocean currents path planning rl`, `auv gym environment`, `underwater gymnasium`, `stable-baselines3 ocean`, `hycom reinforcement`, `microswimmer reinforcement`, `glider path planning`, `underwater glider`, `MarineGym`, `OceanPlatformControl`. For each relevant hit I read the README via raw.githubusercontent.com.
-- **Web:** live web search for papers that ship code or describe environments (results in `papers_table.md`). Direct publisher/arXiv page fetches were blocked by the container's network policy, so web items were checked through the record pages returned by search.
-- **Limits:** GitHub search only matches names/descriptions/topics, not code. Repos with poor descriptions, GitLab/Zenodo code and supplementary files of papers can be missed. Treat "not found" as "not found by this search", not "does not exist".
-
-## What I found
-
-### A. Closest: RL navigation in 2-D flows with public code
-
-| Repo / paper | What it is (from README / record page) | Overlap with this project | What it lacks relative to this project |
+## Closest open-source work found
+| Project | What the README/paper says | Overlap | Missing relative to your plan |
 |---|---|---|---|
-| [piao233/FieldNav-LASS](https://github.com/piao233/FieldNav-LASS) (official code of **R7**, Zhang et al. 2025, Ocean Engineering 327:120937) | PPO agent + learned flow-prediction network ("look-ahead state space") for Zermelo-type point-to-point navigation when the agent is slower than the flow. Double-gyre and cylinder-flow environments. README reports success rates, e.g. double gyre 69.23% (base) vs 95.45% (true LASS) vs 94.90% (predicted LASS). | **High**: PPO, double gyre, slower-than-flow agent, Zermelo framing. | No explicit energy model or time-energy trade-off seen in the README; no classical graph-planner baseline seen; flows are fixed datasets (.mat), not procedurally generated per seed. |
-| [GTI-UFMG/lat2026-rl-flow](https://github.com/GTI-UFMG/lat2026-rl-flow) ("Energy-efficient navigation in unknown static flow fields using RL", Alves Neto, Campos, Macharet; conference submission) | 2-D navigation with obstacles from a binary map, vortex-like flow sources, cost based on flow exposure; Sarsa, Q-learning, DQN, Dueling DQN. | **Medium-high**: "energy-efficient" RL navigation in flow fields. | Static flow; "energy" is exposure to flow intensity, not vehicle energy; no PPO/continuous heading, no planner baseline listed, not glider-scale. |
-| [Kismet22/HRL-FlowNavigation-ObstacleAvoidance](https://github.com/Kismet22/HRL-FlowNavigation-ObstacleAvoidance) | Hierarchical RL for navigation and obstacle avoidance in unsteady vortical flows; includes an end-to-end PPO baseline. Paper DOI "to be added". | Medium: PPO in unsteady vortical flows. | Fluid-structure, cylinder-type scenarios; no energy-time trade-off or glider model described. |
-| [anandk97/rl-swimmer](https://github.com/anandk97/rl-swimmer) | Custom Gym environments for a microswimmer in 2-D turbulence; DQN vs naive "point at target" controller. | Medium: Gym env + flow navigation + naive baseline. | Microswimmer scale, discrete DQN, no energy model or planner. |
-| [lauraachoquett/microswimmer_internship](https://github.com/lauraachoquett/microswimmer_internship) | Flow-aware path planner + RL tracking policy for microswimmers (2-D; 3-D in a sister repo). | Medium: planner + RL in flows. | Microswimmer; RL follows the planner's path rather than competing with it. |
-| [feizhanxia/Greenhand_QLearning](https://github.com/feizhanxia/Greenhand_QLearning) | Notes + reproduction of "Flow navigation by smart microswimmers via RL" (tabular Q-learning). | Low. | Tutorial-level. |
-| [VinamrJain/zermelo](https://github.com/VinamrJain/zermelo) | "Ongoing work" research package for Zermelo navigation with an *unknown* field (balloons on ERA5 winds, ocean drifters). The agent also outputs a belief about the field. MIT licence. | Medium: Zermelo framing, unknown flows. | Focus is field estimation/belief, aerial/drifter examples; no glider energy model seen. |
-| **R10** Braghin et al. 2026 (arXiv:2607.13553) | TD3 in a parametric chaotic double gyre; velocity-aware agents more energy-efficient. | **High** on idea (energy, double gyre, RL). | Code not found by my search; abstract mentions no classical-planner baseline. |
-| **R8** Gadhvi & Manjanna 2025 (arXiv:2512.06912) | SAC with local velocity sensing; energy-efficient surface vehicle in vortical flows. | High on idea (energy-aware RL in flows). | Code not found by my search; surface vehicle; preprint. |
+| [piao233/FieldNav-LASS](https://github.com/piao233/FieldNav-LASS) (code of Zhang et al., Ocean Engineering 2025, DOI in the README) | PPO + learned flow prediction for Zermelo-type navigation when the agent is slower than the flow; double-gyre and cylinder-flow environments; README table gives success rates (double gyre 69.23% base, 95.45% with true look-ahead, 94.90% with predicted). | High: PPO, double gyre, slow agent | No energy model or time-energy trade-off in the README; no classical planner baseline seen; fixed flow data files |
+| [GTI-UFMG/lat2026-rl-flow](https://github.com/GTI-UFMG/lat2026-rl-flow) | "Energy-efficient navigation in unknown static flow fields": Sarsa, Q-learning, DQN, Dueling DQN, obstacles, vortex-like flow sources. | Medium-high | "Energy" is exposure to flow intensity; static flow; no PPO or planner baseline listed |
+| [Kismet22/HRL-FlowNavigation-ObstacleAvoidance](https://github.com/Kismet22/HRL-FlowNavigation-ObstacleAvoidance) | Hierarchical RL in unsteady vortical flows, with an end-to-end PPO baseline. | Medium | Fluid-structure scenarios; no glider or energy-time trade-off described |
+| [anandk97/rl-swimmer](https://github.com/anandk97/rl-swimmer), [lauraachoquett/microswimmer_internship](https://github.com/lauraachoquett/microswimmer_internship) | Microswimmer Gym environments / planner + RL tracker in flows. | Medium | Microscale, no energy model or glider |
+| [VinamrJain/zermelo](https://github.com/VinamrJain/zermelo) | Zermelo navigation with an unknown flow field (research code). | Medium | Focus on field belief; balloon/drifter examples |
+| [MariusWiggert/OceanPlatformControl](https://github.com/MariusWiggert/OceanPlatformControl) | Code from work on low-power ocean platforms riding forecast currents (reachability/dynamic programming; README showed setup only). | Medium | Not RL |
+| [Marine-RL/MarineGym](https://github.com/Marine-RL/MarineGym), [OceanGPT/OceanGym](https://github.com/OceanGPT/OceanGym), [narcispr/gym_auv](https://github.com/narcispr/gym_auv), [gokulp01/bluerov2_gym](https://github.com/gokulp01/bluerov2_gym) | AUV/ROV control, docking and perception environments, some with currents as disturbance. | Low | Not long-range, current-exploiting, energy-aware routing |
+| [YogangSingh/2D-Simulations-Underwater-Glider-Motion](https://github.com/YogangSingh/2D-Simulations-Underwater-Glider-Motion), [Bhaswanth-A/AUG-Simulator](https://github.com/Bhaswanth-A/AUG-Simulator) | Glider dynamics simulators, no RL routing. | Low | No RL, no current-aware routing |
 
-### B. AUV/underwater RL environments (not current-exploiting route planning)
+## Papers (no public code found) that overlap on ideas
+- Khalasi, Gadhvi & Manjanna: [arXiv 2512.06912](https://arxiv.org/abs/2512.06912) (read today): SAC, local velocity, energy savings of 30 to 50 percent claimed, surface vehicle, preprint.
+- Braghin et al.: [arXiv 2607.13553](https://arxiv.org/abs/2607.13553) (read today): TD3 in a chaotic double gyre, observation strategies, energy efficiency.
+- Buzzicotti et al.: [arXiv 2103.00329](https://arxiv.org/abs/2103.00329) (read today): RL with a time-vs-engine-off objective.
+- Darvariu et al.: [arXiv 2602.19315](https://arxiv.org/abs/2602.19315) (read today): real-glider MCTS planner versus straight-to-goal.
+- **Published glider RL / energy-planning papers (no public code found by my searches):**
+  - Jing et al. 2025, IEEE TCST ([DOI](https://doi.org/10.1109/tcst.2025.3573585)): energy-optimised glider paths, comparing A*, MPC and RL; more than 51% better range-to-energy than a non-optimised path (abstract).
+  - Li et al. 2025, IEEE IoT Journal ([DOI](https://doi.org/10.1109/jiot.2025.3576911)): Dijkstra plus Q-learning for transoceanic gliders using ocean-forecast currents.
+  - Jiang et al. 2024, Ships and Offshore Structures ([DOI](https://doi.org/10.1080/17445302.2024.2335445)): deep-RL 3-D glider planning that uses currents.
+  - Zhou et al. 2026, Ocean Engineering 353:124736 ([ScienceDirect](https://www.sciencedirect.com/science/article/abs/pii/S0029801826005706)): Soft Actor-Critic with ocean-current forecasts, a glider-dynamics simulator and sea trials (Chrome's reading of the page; I could not read the abstract).
+  - Chen et al. 2026, Ocean Engineering 354:124997 ([ScienceDirect](https://www.sciencedirect.com/science/article/abs/pii/S0029801826008310)): constrained PPO (augmented Lagrangian) for 3-D glider planning, with a reported 106-hour sea trial (Chrome's reading).
+  - Zhang et al. 2025, Ocean Engineering 327:120937 ([ScienceDirect](https://www.sciencedirect.com/science/article/abs/pii/S002980182500650X)): PPO with a look-ahead state for Zermelo navigation; public code at piao233/FieldNav-LASS.
+  - Young et al. 2026, IEEE JOE 51(3):1747-1766 ([IEEE Xplore](https://ieeexplore.ieee.org/document/11556408/)): energy-optimal AUV paths by Pontryagin's principle in known flows, with time-energy trade-offs and over 20% predicted savings versus a straight line on one transit (Chrome's reading). Not RL, but it shows the straight-line-versus-energy-optimal comparison is already published for AUVs.
+  - Earlier glider DRL: Lan et al. 2022 ([DOI](https://doi.org/10.1016/j.oceaneng.2022.112226)) and 2024 ([DOI](https://doi.org/10.1016/j.oceaneng.2024.117501)), Liu et al. 2025 ([DOI](https://doi.org/10.1016/j.oceaneng.2025.121804)), all in Ocean Engineering; not among the 30.
+  Their code was not found by my searches, and I could not read most of these in full, so any overlap with our design may be larger than the abstracts suggest.
 
-| Repo | What it is | Why it is not the same |
-|---|---|---|
-| [Marine-RL/MarineGym](https://github.com/Marine-RL/MarineGym) (IROS 2025, arXiv:2503.09203) | GPU-parallel RL framework on Isaac Sim/OmniDrones for UUV control tasks; high step throughput. | 6-DoF vehicle control, needs Isaac Sim + NVIDIA GPU; not a large-scale current-field routing task. |
-| [OceanGPT/OceanGym](https://github.com/OceanGPT/OceanGym) | Embodied underwater benchmark (perception + navigation) with water-flow simulation. | Perception/LLM-agent benchmark; not energy-aware routing in mesoscale currents. |
-| [narcispr/gym_auv](https://github.com/narcispr/gym_auv) | Gymnasium AUV docking environment with currents (~30 m scale). | Docking manoeuvre, not long-range navigation. |
-| [camillasterud/gym-auv](https://github.com/camillasterud/gym-auv) | Gym environment for AUV collision avoidance and path following (from repo description; README not retrieved). | Path following/collision avoidance, not currents. |
-| [gokulp01/bluerov2_gym](https://github.com/gokulp01/bluerov2_gym) | Gymnasium BlueROV2 dynamics with disturbances, SB3-compatible. | ROV control, small scale. |
-| [Blackcipher101/rov-rl-mujoco](https://github.com/Blackcipher101/rov-rl-mujoco) | MuJoCo ROV, Brax PPO vs classical controllers, includes a 0.2 m/s current in one task. | ROV, obstacle avoidance; current is a disturbance, not something to exploit. |
-| [warplab/isaac-auv-env](https://github.com/warplab/isaac-auv-env), [Erikx3/gym_dockauv](https://github.com/Erikx3/gym_dockauv) | IsaacLab AUV env; AUV docking env. | Control/docking. |
+## Verdict
+**Cannot honestly claim:** first RL for underwater-glider path planning (several published papers exist); first energy-aware glider planning that compares A*, MPC and RL (Jing et al. 2025); first RL solution of the Zermelo problem; first PPO in a double gyre; first energy-aware RL navigation in flows. Existing papers and code cover each of these in part.
 
-### C. Glider simulators / planners without RL
+**Can claim, if the build delivers it:** an open, CPU-reproducible benchmark for energy-aware glider-scale navigation in procedurally generated currents that compares PPO with straight-line and with time-optimal and energy-aware A*/Dijkstra planners on identical held-out maps, with a time-versus-energy sweep, multiple training seeds and bootstrap confidence intervals, plus a held-out double-gyre test.
 
-| Repo / paper | What it is |
-|---|---|
-| [YogangSingh/2D-Simulations-Underwater-Glider-Motion](https://github.com/YogangSingh/2D-Simulations-Underwater-Glider-Motion) | MATLAB vertical-plane glider equations of motion after Graver (2005). |
-| [Bhaswanth-A/AUG-Simulator](https://github.com/Bhaswanth-A/AUG-Simulator) | Python 2-D/3-D glider motion simulator with PID pitch/rudder control. |
-| [grande-dev/OpenMAUVe](https://github.com/grande-dev/OpenMAUVe) | OpenModelica simulator for AUVs, gliders and hybrids (description only). |
-| [amp-at-clover/gpplib](https://github.com/amp-at-clover/gpplib) | "Glider Path Planning library" (last pushed 2014; description only). |
-| [RAPID-route/RAPID-route.github.io](https://github.com/RAPID-route/RAPID-route.github.io) | Project page for an Ocean Engineering paper: GPU differential-evolution planner for gliders in time-varying currents with 3-D seabed avoidance (no RL). |
-| [MariusWiggert/OceanPlatformControl](https://github.com/MariusWiggert/OceanPlatformControl) | Code from the Berkeley/MIT line of work on low-power ocean platforms riding forecast currents (hj_reachability-based; README shows set-up instructions only). Related papers: Killer et al. 2023, Doering et al. 2023 (further reading). |
-| **R9** Darvariu et al. 2026 | Real Slocum-glider MCTS planner over 3 months / 1000 km (no code found by my search). |
-
-### D. Glider + deep RL papers (no code found)
-
-Two Ocean Engineering papers on DRL path planning for underwater gliders in time-varying/uncertain currents (2022, 2024) and a cited SAC-on-forecasts glider paper (Gao) exist (see UNVERIFIED in `papers_table.md`). I found **no public code** for them. Their existence alone means **"first RL for underwater gliders in currents" is false**.
-
-## Verdict: what the project can and cannot honestly claim
-
-**Cannot claim (already done by others):**
-- "First use of RL for underwater-glider path planning in ocean currents" (Ocean Engineering 2022/2024 glider DRL papers; Gao, as cited in R9).
-- "First RL solution of the Zermelo problem" (C10, R2, R1).
-- "First PPO agent in a double gyre" (R7, which also has public code).
-- "First energy-aware RL navigation in flows" (R8, R10, R4).
-- Any claim that RL beats classical planning in general (R6 shows the field's results are fragile; our own numbers decide this, per BUILD_SPEC honesty rules).
-
-**Can claim (a benchmark/integration contribution, not a new algorithm), provided Track A delivers it:**
-
-> *"An open-source, CPU-reproducible benchmark for energy-aware underwater-glider navigation in procedurally generated 2-D ocean-current fields. It compares a PPO policy with a straight-line controller and with time-optimal and energy-aware graph planners (A\*/Dijkstra) on identical held-out maps. It reports the time-energy trade-off (Pareto sweep over w_energy/w_time) over multiple training seeds with paired bootstrap confidence intervals, plus ablations and a held-out double-gyre transfer test. In my search (GitHub + web, Nov 2026) I did not find a public repository that combines glider-scale parameters, an explicit vehicle energy model with a Pareto sweep, an energy-aware classical planner baseline on paired maps, and multi-seed CI reporting."*
-
-Conditions and caveats to state on the slide:
-1. The novelty is in the **combination and the evaluation rigour**, not in the method. Say "benchmark", not "new algorithm".
-2. The energy model is an **assumption** (hotel load + turning cost), not a validated glider energy model (BUILD_SPEC itself notes that real glider energy is dominated by the buoyancy pump and hotel load). Say so.
-3. If the build drops any element (e.g. the Pareto sweep or the 5 seeds), the claim shrinks accordingly. Re-check against docs/HANDOFF.md before presenting.
-4. R10 (Braghin 2026) and the two unverified Ocean Engineering glider DRL papers may overlap more than their abstracts show. Skim them before the presentation, and if one already has a planner baseline + Pareto sweep, change the claim to "reproducible open-source re-implementation and benchmark".
-5. Never say "first" or "nobody has done this". Say "I did not find a public implementation that ...".
-
-**Suggested one-line slide version:** *"Not a new algorithm: an open, reproducible benchmark asking whether PPO beats energy-aware classical planning for a slow glider in eddying currents, with the time-energy trade-off measured over multiple seeds."*
+Suggested wording: *"I did not find a public repository that combines glider-scale parameters, an explicit vehicle energy model with a time-energy sweep, energy-aware classical planner baselines on paired maps, and multi-seed confidence intervals."* Do not say "first". The claim is about the combination and the evaluation rigour, not a new algorithm, and the energy model is an assumption (real glider energy is dominated by buoyancy pumping and hotel load). Check IEEE and Google Scholar yourself for the glider DRL papers before presenting.
