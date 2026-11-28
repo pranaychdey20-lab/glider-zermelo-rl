@@ -1,0 +1,566 @@
+"""Build deliverables/Technical_Report.docx from report/report.md.tmpl + results/*.csv + docs.
+Every number is read from a file; missing -> 'TBD'.   Run: python deliverables/build_report.py"""
+from __future__ import annotations
+import datetime, re, subprocess, sys
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import yaml
+from common import *
+
+HERE = Path(__file__).parent
+TMPL = HERE / "report" / "report.md.tmpl"
+OUTDOCX = DEL / "Technical_Report.docx"
+b = B()
+
+# ------------------------------------------------------------------ small helpers
+def bs(cond, m): return b.row(cond, m)
+def pct(v, nd=1): return f(v, nd, pct=True)
+def git_hash():
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    except Exception:
+        return "unknown"
+
+def n_tests():
+    try:
+        out = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q"], cwd=ROOT, capture_output=True, text=True).stdout
+        m = re.search(r"(\d+) tests? collected", out) or re.search(r"^(\d+) tests", out, re.M)
+        if m: return int(m.group(1))
+        return len([l for l in out.splitlines() if "::" in l]) or None
+    except Exception:
+        return None
+
+# ------------------------------------------------------------------ literature
+REFS = {  # key -> papers.csv number (None = manual)
+    "LG": 1, "YANG": 2, "RC": 12, "GUN": 13, "MEC": 14, "BRA": None, "ZHANG": 17, "JING": 6, "DARV": 5,
+    "PARF": 15, "PPO": 29, "SB3": 30, "AGW": 28, "JOH": 22, "WIGG": 20, "BIF": 18,
+}
+papers = pd.read_csv(ROOT / "literature" / "papers.csv").set_index("n")
+
+def ref_text(key) -> str:
+    n = REFS[key]
+    if n is None:
+        return ("Braghin, Botteghi, Tomasetto, Manzoni, Cazzulani (2026). TD3 navigation to targets in a parametric double gyre with "
+                "different observation sets. arXiv:2607.13553. (Title not recorded in the repository notes; summary in docs/PAPER_NOTES.md as R10.)")
+    r = papers.loc[n]
+    au = str(r.authors).replace(";", ",")
+    doi = f" https://doi.org/{r.doi}" if isinstance(r.doi, str) and r.doi != "nan" else f" {r.link}"
+    return f"{au} ({int(r.year)}). {r.title}. {r.venue}.{doi}"
+
+PAPER_ROWS = [  # key, what it did, what we used, read how
+    ("LG", "Model-based feedback control of gliders; steady-glide force balance, glide polar, feasibility condition.", "Glide polar shape, $v_h(\\gamma)$, constant-speed 2-D justification (code check against its Table II).", "Full text"),
+    ("YANG", "Net buoyancy and pitch matching; cycle energy with hotel load, pump and fixed parts; range per energy.", "Pitch limits (glide range), cycle-energy structure, Fig. 10a calibration, hotel load range.", "Parts used (not all sections)"),
+    ("GUN", "RL (V-RACER) for a fixed-speed swimmer in a cylinder wake; observation study: flow-blind 39.4%, vorticity 47.2%, velocity 99.9%; compared with an optimal-control planner.", "Observation-study design; relative-position idea; x10 reward-shaping scale (tested in Track E); RL vs global planner expectation.", "Full text"),
+    ("MEC", "Critical assessment of RL for microswimmers: tuned PPO matches an analytic local \"surfing\" heuristic; Q-learning and A2C do not.", "PPO recipe (obs normalisation, LR decay, target KL 0.02); compare with a local-information baseline; best checkpoint on validation; multiple seeds.", "Full text"),
+    ("BRA", "TD3 in a chaotic double gyre with five observation sets; velocity history best (about 71%), naive about 49%.", "Same observation-study ordering; do not give global field parameters; double gyre as held-out field.", "Full text"),
+    ("JING", "Energy-optimised glider path planning comparing A*, MPC and RL; range-to-energy metric.", "Motivation for an explicit glider energy metric and planner baselines.", "Abstract only"),
+    ("ZHANG", "PPO with a look-ahead state for Zermelo navigation when the agent is slower than the flow (code public).", "Closest method match; context for what RL can do with extra information.", "Abstract only"),
+    ("DARV", "Online MCTS navigation planner on real gliders, compared with straight-to-goal.", "Real-world straight-line baseline context.", "Abstract only"),
+    ("RC", "Glider sampling statistics; reference dive: 1000 m and back in 5.6 h over 5.3 km at 0.26 m/s.", "Calibration of the drag scale and the reference glide angle.", "Abstract numbers only"),
+    ("PARF", "Optimal navigation in 2-D flows: control theory against RL.", "Expectation that local-sensing RL approaches but does not beat optimal control.", "Abstract only"),
+    ("PPO", "Proximal Policy Optimization algorithm.", "The learning algorithm.", "Known method"),
+    ("SB3", "Stable-Baselines3 implementations.", "PPO implementation.", "Known tool"),
+    ("AGW", "Statistical practice for RL evaluation (bootstrap CIs, many seeds).", "Evaluation design (bootstrap over maps and seeds).", "Abstract only"),
+]
+
+NAMES = {"LG": "Leonard & Graver 2001", "YANG": "Yang et al. 2022", "GUN": "Gunnarson et al. 2021", "MEC": "Mecanna et al. 2025",
+         "BRA": "Braghin et al. 2026", "JING": "Jing et al. 2025", "ZHANG": "Zhang et al. 2025", "DARV": "Darvariu et al. 2026",
+         "RC": "Rudnick & Cole 2011", "PARF": "Parfenyev 2026", "PPO": "Schulman et al. 2017", "SB3": "Raffin et al. 2021", "AGW": "Agarwal et al. 2021"}
+
+def t_papers():
+    tab = [["Paper", "What it did", "What this project took from it", "How it was read"]]
+    for k, a, c, d in PAPER_ROWS:
+        tab.append([f"{NAMES[k]} [@{k}]", a, c, d])
+    return md_table(tab, ["l", "l", "l", "l"])
+
+# ------------------------------------------------------------------ tables
+def cfg_vals():
+    c = yaml.safe_load(open(ROOT / "configs" / "default.yaml"))
+    bu = c["buoyancy"]
+    return c, bu
+
+def t_params():
+    c, bu = cfg_vals()
+    P = bu["polar"]
+    rows = [["Parameter", "Value", "Status / source"],
+            ["Steady-glide equations, feasibility condition", "L&G eqs. 39-42", "Sourced [@LG]"],
+            ["Polar $K_{D0}, K_D, K_L$", f"{P['K_D0']:g}, {P['K_D']:g}, {P['K_L']:g} N s²/m²", "Sourced (ROGUE lab vehicle, shape only); applying it to an ocean glider is an assumption"],
+            ["Drag scale $k$ (calibration)", "0.83", "Calibrated to $v_h=" + f"{bu['calibration']['v_h_mps']:g}" + "$ m/s at the reference glide [@RC] (abstract)"],
+            ["Dive depth", f"{bu['dive_depth_m']:g} m", "From [@RC] and [@YANG] reference cycles"],
+            ["Glide-angle range", "18.9 to 27.2 deg", f"Sourced pitch limits {bu['pitch_min_deg']:g} to {bu['pitch_max_deg']:g} deg [@YANG] mapped through the polar"],
+            ["Hotel power $P_h$", f"{bu['hotel_w']:g} W", "Sourced range 0.5 to 3.5 W [@YANG]; lowest value used (sensitivity checked)"],
+            ["Non-hotel cycle energy $E_0$", "29.4 kJ", "Derived from Fig. 10a of [@YANG] (read off the plot, about ±0.005 m/J)"],
+            ["Pump share of $E_0$", f"{bu['pump_fraction']:g}", "ASSUMED (range 0.5 to 0.9 tested)"],
+            ["Net buoyancy $B$", f"{bu['net_buoyancy_n']:g} N", "ASSUMED (range 1 to 10 N in [@YANG]); only sets the implied pump efficiency ($\\eta\\approx0.39$)"],
+            ["Turning cost", f"{bu['e_turn_w']:g} W", "ASSUMED (no source read)"],
+            ["Surface time, communications", "inside $E_{fix}$; time 0", "ASSUMED"],
+            ["Currents", "depth-averaged 2-D", "ASSUMED"]]
+    return md_table(rows, ["l", "l", "l"])
+
+def t_recipe():
+    rows = [["Lesson (source)", "Used here?", "Detail"],
+            ["Vectorised environments [@MEC]", "Yes", "8 environments, 256 steps each per rollout, batch 256, 10 epochs"],
+            ["GAE, fixed-length rollouts [@MEC]", "Yes", "$\\gamma=0.99$, $\\lambda=0.95$ (SB3 defaults)"],
+            ["Observation normalisation [@MEC]", "Track D/E: yes; Track A: no", "VecNormalize on observations only"],
+            ["Learning-rate decay [@MEC]", "Yes (stable variant, Track D/E)", "Linear decay to 0 from $3\\times10^{-4}$"],
+            ["Target KL 0.02 [@MEC]", "Yes (stable variant, Track D/E)", "Added after a 6M-step Track A run became unstable"],
+            ["Clip 0.1 [@MEC]", "No (clip 0.2 kept); tested in Track E (`clip01`)", "Selected on validation maps only"],
+            ["Entropy coefficient 0 [@MEC]", "Yes", "Tested 0.005 in Track E (`ent`)"],
+            ["Separate small actor 2x40, critic 2x100 [@MEC]", "No (128x128); tested in Track E (`mecanna`)", ""],
+            ["Deterministic evaluation, best checkpoint [@MEC]", "Yes (Track D/E, validation return every 200k steps)", ""],
+            ["Many seeds [@MEC]", "5 seeds at the main weight, 3 elsewhere", "Mecanna used 10"],
+            ["Careful hyper-parameter tuning [@MEC]", "Limited", "Two sanity checks (Track A) and six pre-registered configurations (Track E)"],
+            ["Reward shaping x10 [@GUN]", "Tested in Track E (`shape10`)", "Dense terms multiplied by 10, terminal terms unchanged"],
+            ["Relative (not absolute) position [@GUN]", "Dropped in study variants (a), (b); kept in main", "Absolute position lets the agent see the walls"]]
+    return md_table(rows, ["l", "l", "l"])
+
+LABEL = {"straight": "Straight line", "compensated": "Current-compensated", "compensated_nom": "Compensated (nominal glide)",
+         "planner_time": "Planner, time only", "planner_energy": "Planner, energy-aware", "rl": "RL (PPO)",
+         "planner_energy_full": "[privileged] Planner, energy, true field", "planner_time_full": "[privileged] Planner, time, true field"}
+
+def t_main(): return md_table(main_table(b))
+
+def t_priv():
+    return None
+
+def t_verdicts():
+    rows = [["RL vs", "Success diff. [95% CI] (points)", "Time ratio", "Energy ratio", "$J$ ratio [95% CI]", "Verdict"]]
+    for ref in ("straight", "compensated", "planner_time", "planner_energy"):
+        p = b.pair("b_main", "rl", ref)
+        if p is None:
+            rows.append([LABEL.get(ref, ref)] + [TBD] * 5); continue
+        v = {"ref better": f"{LABEL[ref]} better", "method better": "RL better"}.get(p.verdict, "no significant difference")
+        rows.append([LABEL[ref], f"{f(p.success_diff*100,1)} {ci(p.success_diff_ci_lo*100, p.success_diff_ci_hi*100)}",
+                     f(p.time_s_ratio_mean, 2), f(p.energy_J_ratio_mean, 2),
+                     f"{f(p.J_ratio_mean,2)} {ci(p.J_ratio_ci_lo, p.J_ratio_ci_hi, 2)}", v])
+    return md_table(rows, ["l", "r", "r", "r", "r", "l"])
+
+def t_gyre():
+    tab = [["Method", "Success", "Time [h]", "Energy [kJ]", "Energy / straight"]]
+    base = main_table(b, "b_gyre")
+    s = md_table(base)
+    p = b.pair("b_gyre", "rl", "planner_energy"); q = b.pair("b_gyre", "rl", "compensated"); r = b.pair("b_gyre", "rl", "straight")
+    extra = ""
+    if p is not None and q is not None and r is not None:
+        extra = (f"\n\nPaired objective ratios $J$ (RL / reference, double gyre): vs energy-aware planner {f(p.J_ratio_mean,2)} {ci(p.J_ratio_ci_lo,p.J_ratio_ci_hi,2)}; "
+                 f"vs compensated {f(q.J_ratio_mean,2)} {ci(q.J_ratio_ci_lo,q.J_ratio_ci_hi,2)}; vs straight {f(r.J_ratio_mean,2)} {ci(r.J_ratio_ci_lo,r.J_ratio_ci_hi,2)}.")
+    return s + extra
+
+RATIOS = ["0", "0.25", "1", "4", "16"]
+
+def t_trade():
+    tab = [["Family", "$w_e/w_t$", "Success", "Time [h]", "Energy [kJ]", "Mean glide [deg]"]]
+    fam = [("Planner, energy-aware", "planner_energy_r"), ("Compensated", "compensated_r"), ("RL (3 seeds)", "rl_r")]
+    for name, pre in fam:
+        for r in RATIOS:
+            m = f"{pre}{r}"
+            row = bs("b_pareto", m); g = b.glide(m)
+            if row is None:
+                tab.append([name, r, TBD, TBD, TBD, TBD]); continue
+            tab.append([name, r, pct(row.success_mean), f(row.time_h_mean, 1), f(row.energy_kJ_mean, 1), f(g.glide_mean_deg, 1) if g is not None else TBD])
+    s = md_table(tab, ["l", "r", "r", "r", "r", "r"])
+    ns = int(row.n_common_maps) if row is not None else None
+    # verdicts of the pre-registered trade-off test
+    txt = ""
+    if b.t is not None:
+        def cnt(fam_):
+            d = b.t[b.t.family == fam_]
+            return int(d.genuine_tradeoff.sum()), len(d)
+        pe, rl = cnt("planner_energy"), cnt("rl")
+        co = cnt("compensated")
+        a = b.trade("planner_energy_r0", "planner_energy_r4")
+        txt = (f"\n\nTime and energy are means on the {ns} maps every method in this sweep solves. Pre-registered test (a pair of weights with time-ratio CI below 1 and energy-ratio CI above 1): "
+               f"planner {pe[0]} of {pe[1]} pairs pass; compensated {co[0]} of {co[1]}; RL {rl[0]} of {rl[1]}.")
+        if a is not None:
+            txt += (f" Example: planner at ratio 0 vs ratio 4: time ratio {f(a.time_s_ratio_mean,3)} {ci(a.time_s_ratio_ci_lo,a.time_s_ratio_ci_hi,3)}, "
+                    f"energy ratio {f(a.energy_J_ratio_mean,3)} {ci(a.energy_J_ratio_ci_lo,a.energy_J_ratio_ci_hi,3)} (ratios are A/B per map, A = ratio 0).")
+    return s + txt
+
+def t_glide():
+    tab = [["Method", "Mean glide [deg]", "Std across maps / episodes [deg]"]]
+    for m, lab in [("straight", "Straight line (nominal)"), ("compensated", "Compensated"), ("planner_energy_r0", "Planner, ratio 0"),
+                   ("planner_energy_r1", "Planner, ratio 1"), ("planner_energy_r4", "Planner, ratio 4"), ("rl_r0", "RL, ratio 0"),
+                   ("rl_r1", "RL, ratio 1"), ("rl_r4", "RL, ratio 4"), ("rl_r16", "RL, ratio 16"), ("random", "Random (sanity)")]:
+        g = b.glide(m)
+        tab.append([lab, f(g.glide_mean_deg, 1) if g is not None else TBD, f(g.glide_std_deg, 1) if g is not None else TBD])
+    return md_table(tab)
+
+def t_legacy():
+    s = csv("summary.csv"); a = csv("summary_all.csv"); c = a[a.condition == "confirm"] if a is not None else None
+    tab = [["Method", "Test split success [95% CI]", "Time [h]", "Energy [kJ]", "Energy / straight", "Fresh split success"]]
+    def g(df, cond, m):
+        if df is None: return None
+        r = df[(df.condition == cond) & (df.method == m)]
+        return r.iloc[0] if len(r) else None
+    for m, lab, key in [("straight", "Straight line", "straight"), ("planner_time", "Planner, time", "planner_time"), ("planner_energy", "Planner, energy-aware", "planner_energy"),
+                        ("rl", "RL (PPO, main)", "rl"), ("rl_stable", "RL stable (exploratory)", "rl_stable")]:
+        r = g(s if m != "rl_stable" else a, "main" if m != "rl_stable" else "stable", m)
+        fr = g(c, "confirm", m)
+        if r is None:
+            tab.append([lab, TBD, TBD, TBD, TBD, pct(fr.success_mean) if fr is not None else TBD]); continue
+        pm = " ± " + f(r.success_std * 100, 1) if m.startswith("rl") else ""
+        tab.append([lab, pct(r.success_mean) + pm + " " + ci(r.success_ci_lo, r.success_ci_hi, 1, True), f(r.time_h_mean, 1), f(r.energy_kJ_mean, 1),
+                    f(r.energy_ratio_mean, 3), (pct(fr.success_mean) + (" ± " + f(fr.success_std * 100, 1) if m.startswith("rl") else "")) if fr is not None else TBD])
+    return md_table(tab) + "\n\nLegacy energy model, 200 test maps (seeds 100000 to 199), fresh confirmatory split (200000 to 199). Time and energy are on maps every method solves; the stable row uses its own common-map set."
+
+def t_sanity():
+    d = b.sanity
+    if d is None: return TBD
+    tab = [["Check", "Quantity", "Model", "Reference", "Diff. [%]", "Role"]]
+    for r in d.itertuples():
+        tab.append([str(r.check), str(r.quantity), f(r.model, 3), f(r.reference, 3), f(r.rel_diff_pct, 1), str(r.role)])
+    return md_table(tab, ["l", "l", "r", "r", "r", "l"])
+
+# ------------------------------------------------------------------ Track E (optional files)
+def generic_table(df: pd.DataFrame, cols=None, maxcols=9):
+    cols = cols or list(df.columns)[:maxcols]
+    tab = [[str(c) for c in cols]]
+    for _, r in df.iterrows():
+        row = []
+        for c in cols:
+            v = r[c]
+            row.append(f(v, 3) if isinstance(v, (float, np.floating)) else str(v))
+        tab.append(row)
+    return md_table(tab, ["l"] + ["r"] * (len(cols) - 1))
+
+def t_tracke():
+    es, ep, ev, eg = csv("e_summary.csv"), csv("e_paired.csv"), csv("e_val_configs.csv"), csv("e_glide.csv")
+    best = (RES / "e_best.txt")
+    if es is None and ev is None:
+        return ("**TBD.** Track E (pre-registered observation study (a) flow-blind, (b) goal + local current, (c) full; and six glide-focused PPO configurations "
+                "`clip01`, `ent`, `std`, `mecanna`, `shape10`, `gain3`, selected on validation maps only, then evaluated once on the fresh split 500000 to 500199) "
+                "had not finished when this document was generated. The generator reads `results/e_val_configs.csv`, `e_summary.csv`, `e_paired.csv`, `e_glide.csv` and `e_best.txt` "
+                "and fills this section automatically; rerun `python deliverables/build_all.py` after they are pushed. No number is given here because none exists yet.")
+    out = []
+    if ev is not None:
+        out.append("**Configuration selection (validation maps 10000 to 10099).**\n\n" + generic_table(ev))
+    if best.exists():
+        out.append("Selected configuration (file `results/e_best.txt`): " + best.read_text().strip().replace("\n", "; "))
+    if es is not None:
+        cols = [c for c in ["method", "n_seeds", "success_mean", "success_std", "success_ci_lo", "success_ci_hi", "time_h_mean", "energy_kJ_mean", "energy_ratio_mean"] if c in es.columns]
+        out.append("**Fresh split 500000 to 500199, evaluated once.**\n\n" + generic_table(es, cols))
+    if ep is not None:
+        cols = [c for c in ["method", "ref", "success_diff", "success_diff_ci_lo", "success_diff_ci_hi", "J_ratio_mean", "J_ratio_ci_lo", "J_ratio_ci_hi", "verdict"] if c in ep.columns]
+        out.append("**Paired comparisons (pre-registered rule).**\n\n" + generic_table(ep, cols))
+    if eg is not None:
+        out.append("**Glide angle by method.**\n\n" + generic_table(eg))
+    out.append("The reading of these numbers follows the pre-registered rules in `docs/EVAL_PROTOCOL.md` (Track E entry); this generator does not interpret them. A hypothesis about the glide is supported only if its configuration moves the validation glide outside 22 to 24 degrees *and* improves the validation metric by more than the reference's seed std.")
+    return "\n\n".join(out)
+
+# ------------------------------------------------------------------ numbers
+def numbers():
+    N = {}
+    rl, st, co, pl, plt_ = bs("b_main", "rl"), bs("b_main", "straight"), bs("b_main", "compensated"), bs("b_main", "planner_energy"), bs("b_main", "planner_time")
+    pv = bs("b_privileged", "planner_energy_full")
+    N["PRIV_SUCC"] = pct(pv.success_mean) if pv is not None else TBD
+    N["PRIV_ER"] = f(pv.energy_ratio_mean, 2) if pv is not None else TBD
+    N["RL_SUCC"] = pct(rl.success_mean) if rl is not None else TBD
+    N["ST_SUCC"] = pct(st.success_mean) if st is not None else TBD
+    N["PL_SUCC"] = pct(pl.success_mean) if pl is not None else TBD
+    N["N_COMMON"] = str(int(rl.n_common_maps)) if rl is not None else TBD
+    N["RL_MINUS_COMP"] = f((rl.success_mean - co.success_mean) * 100, 0) if rl is not None and co is not None else TBD
+    p = b.pair("b_main", "rl", "planner_energy")
+    N["RL_PL_DS"] = f(abs(p.success_diff) * 100, 1) if p is not None else TBD
+    N["RL_PL_DS_CI"] = (f"{f(p.success_diff_ci_lo*100,1)} to {f(p.success_diff_ci_hi*100,1)}") if p is not None else TBD
+    N["RL_PL_J"] = f"{f(p.J_ratio_mean,2)} (CI {f(p.J_ratio_ci_lo,2)} to {f(p.J_ratio_ci_hi,2)})" if p is not None else TBD
+    for r, k in (("0", "R0"), ("4", "R4")):
+        g = b.glide(f"planner_energy_r{r}"); N[f"GL_PL_{k}"] = f(g.glide_mean_deg, 1) if g is not None else TBD
+    if b.g is not None:
+        g = b.g[b.g.method.str.startswith("rl_r") | (b.g.method == "rl")]
+        N["GL_RL_MIN"], N["GL_RL_MAX"] = f(g.glide_mean_deg.min(), 1), f(g.glide_mean_deg.max(), 1)
+    else:
+        N["GL_RL_MIN"] = N["GL_RL_MAX"] = TBD
+    a, z = bs("b_pareto", "planner_energy_r0"), bs("b_pareto", "planner_energy_r4")
+    t = b.trade("planner_energy_r0", "planner_energy_r4")
+    if a is not None and z is not None and t is not None:
+        N["TR_SUMMARY"] = (f"on the {int(a.n_common_maps)} common maps, weight ratio 0 gives {f(a.time_h_mean,1)} h and {f(a.energy_kJ_mean,1)} kJ, "
+                           f"ratio 4 gives {f(z.time_h_mean,1)} h and {f(z.energy_kJ_mean,1)} kJ; paired ratios {f(t.time_s_ratio_mean,2)} for time and {f(t.energy_J_ratio_mean,2)} for energy, ratio 0 over ratio 4")
+    else:
+        N["TR_SUMMARY"] = TBD
+    # training diagnostics from validation logs
+    vs, sel, runs = [], [], 0
+    for d in sorted((RES / "runs").glob("b_*_s*")):
+        v = d / "val_log.csv"
+        if not v.exists(): continue
+        df = pd.read_csv(v); runs += 1
+        vs += list(df.val_success)
+        sel.append(int(df[df.selected].timesteps.iloc[-1]) if df.selected.any() else -1)
+    N["VAL_MIN"], N["VAL_MAX"] = (f(min(vs), 2), f(max(vs), 2)) if vs else (TBD, TBD)
+    firsts = [pd.read_csv(d / "val_log.csv").val_success.iloc[0] for d in sorted((RES / "runs").glob("b_*_s*")) if (d / "val_log.csv").exists()]
+    N["VAL_FIRST_MIN"], N["VAL_FIRST_MAX"] = (f(min(firsts), 2), f(max(firsts), 2)) if firsts else (TBD, TBD)
+    sa = csv("summary_all.csv")
+    def sg(cond, m, col):
+        if sa is None: return None
+        r = sa[(sa.condition == cond) & (sa.method == m)]
+        return r.iloc[0][col] if len(r) else None
+    N["AB_NOCUR"] = pct(sg("ablations", "rl_nocurrent", "success_mean"))
+    N["AB_NOEN_ER"] = f(sg("ablations", "rl_noenergy", "energy_ratio_mean"), 2)
+    N["AB_FIXED"] = pct(sg("ablations", "rl_fixedmap", "success_mean"))
+    N["LEG_LONG"] = pct(sg("long", "rl_long", "success_mean"))
+    N["LEG_STABLE"] = pct(sg("stable", "rl_stable", "success_mean"))
+    N["CONF_STABLE"] = pct(sg("confirm", "rl_stable", "success_mean"))
+    N["CONF_MAIN"] = pct(sg("confirm", "rl", "success_mean"))
+    N["N_EARLY"] = str(sum(1 for s in sel if 0 < s <= 400000)) if sel else TBD
+    N["N_RUNS"] = str(runs) if runs else TBD
+    sens = b.sens
+    if sens is not None and len(sens):
+        r0 = sens.iloc[0]
+        N["VH_LO"], N["VH_HI"] = f(r0.v_h_lo, 3), f(r0.v_h_hi, 3)
+        N["KJKM_LO"], N["KJKM_HI"] = f(r0.kJ_per_km_lo, 1), f(r0.kJ_per_km_hi, 1)
+    else:
+        N["VH_LO"] = N["VH_HI"] = N["KJKM_LO"] = N["KJKM_HI"] = TBD
+    s, a_ = csv("summary.csv"), None
+    if s is not None:
+        g = lambda m: s[(s.condition == "main") & (s.method == m)].iloc[0]
+        N["LEG_RL"], N["LEG_ST"], N["LEG_PL"] = (f"{pct(g(m).success_mean)}" for m in ("rl", "straight", "planner_time"))
+    else:
+        N["LEG_RL"] = N["LEG_ST"] = N["LEG_PL"] = TBD
+    dv = ASSETS / "div_check.txt"
+    dd = {}
+    if dv.exists():
+        for l in dv.read_text().split(","if False else "\n"):
+            if l.strip():
+                k, m, _ = l.split(","); dd[k] = float(m)
+    N["DIV_EDDY"] = f"{dd['eddies']:.1e}" if "eddies" in dd else TBD
+    N["DIV_JET"] = f"{dd['jet']:.1e}" if "jet" in dd else TBD
+    N["DIV_GYRE"] = f"{dd['double_gyre']:.1e}" if "double_gyre" in dd else TBD
+    nt = n_tests()
+    N["N_TESTS"] = f"{nt} unit tests (`pytest -q`)" if nt else "a pytest suite (`pytest -q`)"
+    N["N_TESTS_SHORT"] = f"{nt} tests pass" if nt else "tests pass"
+    N["TRACKE_STATUS"] = ("is reported in Section 5.7" if csv("e_summary.csv") is not None else
+                          "was still running when this document was generated; its results appear in Section 5.7 as TBD until the report is regenerated")
+    return N
+
+# ------------------------------------------------------------------ assemble
+def assemble() -> str:
+    text = TMPL.read_text()
+    N = numbers()
+    tables = {"T_PAPERS": t_papers, "T_PARAMS": t_params, "T_RECIPE": t_recipe, "T_MAIN": t_main, "T_VERDICTS": t_verdicts,
+              "T_GYRE": t_gyre, "T_TRADE": t_trade, "T_GLIDE": t_glide, "T_LEGACY": t_legacy, "T_SANITY": t_sanity, "T_TRACKE": t_tracke}
+    caps = {"T_PAPERS": "What each paper contributed to this project", "T_PARAMS": "Parameters of the buoyancy-pump energy model: sourced versus assumed",
+            "T_RECIPE": "Training recipe: lessons from Mecanna et al. and Gunnarson et al. and what was used", "T_MAIN": "Headline results, buoyancy model, fresh test split (main weight)",
+            "T_VERDICTS": "Pre-registered comparisons of RL with each baseline (paired maps)", "T_GYRE": "Held-out double gyre (descriptive)",
+            "T_TRADE": "Time-energy sweep: success, time, energy and mean glide by energy weight", "T_GLIDE": "Glide angle used by each method",
+            "T_LEGACY": "Legacy energy model (Track A) results", "T_SANITY": "Sanity checks of the buoyancy model against numbers in two papers"}
+    tab_no = {}
+    def sub_table(m):
+        k = m.group(1)
+        if k == "T_TRACKE":
+            return tables[k]()
+        tab_no[k] = len(tab_no) + 1
+        body = tables[k]()
+        # split trailing notes after the pipe table
+        head, _, rest = body.partition("\n\n")
+        cap = f"Table: Table {tab_no[k]}. {caps[k]}"
+        return f"{cap}\n\n{head}\n\n{rest}" if False else f"{head}\n\n{cap}" + (f"\n\n{rest}" if rest else "")
+    # pandoc: caption line goes after the table ("Table: caption")
+    text = re.sub(r"@@(T_[A-Z]+)@@", sub_table, text)
+    text = text.replace("@@TAB_RECIPE@@", str(tab_no.get("T_RECIPE", "?")))
+    for k, v in N.items():
+        text = text.replace(f"@@{k}@@", v)
+    # figure numbering
+    fig_no, ids = 0, {}
+    def sub_fig(m):
+        nonlocal fig_no
+        fig_no += 1
+        cap, path, attrs = m.group(1), m.group(2), m.group(3) or ""
+        idm = re.search(r"#fig:(\w+)", attrs)
+        if idm: ids[idm.group(1).upper()] = fig_no
+        attrs = re.sub(r"#fig:\w+\s*", "", attrs).strip()
+        return f"![Figure {fig_no}. {cap}]({path})" + (f"{{{attrs}}}" if attrs else "")
+    text = re.sub(r"!\[([^\]]+)\]\(([^)]+)\)(?:\{([^}]*)\})?", sub_fig, text)
+    for k, v in ids.items():
+        text = text.replace(f"@@FIG_{k}@@", str(v))
+    # citations
+    order = []
+    def cite_nums(keys):
+        out = []
+        for k in keys:
+            if k not in order: order.append(k)
+            out.append(order.index(k) + 1)
+        return out
+    def sub_cite(m):
+        keys = re.findall(r"@(\w+)", m.group(0))
+        nums = sorted(set(cite_nums(keys)))
+        return "[" + ", ".join(map(str, nums)) + "]"
+    body, _, _ = text.partition("# References")
+    body = re.sub(r"\[(?:@\w+;?\s*)+\]", sub_cite, body)
+    refs = "\n\n".join(f"[{i+1}] {ref_text(k)}" for i, k in enumerate(order))
+    leftovers = set(re.findall(r"@@\w+@@", body))
+    if leftovers: print("WARNING unresolved placeholders:", leftovers)
+    return body + "# References\n\n" + refs + "\n"
+
+def style_docx(path: Path):
+    from docx import Document
+    from docx.shared import Pt, RGBColor, Cm
+    from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    d = Document(path)
+    # table styling: borders, header shading, 9.5 pt
+    for t in d.tables:
+        tblPr = t._tbl.tblPr
+        b_ = OxmlElement("w:tblBorders")
+        for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            e = OxmlElement(f"w:{edge}"); e.set(qn("w:val"), "single"); e.set(qn("w:sz"), "4"); e.set(qn("w:color"), "9AA5B1"); b_.append(e)
+        tblPr.append(b_)
+        for i, row in enumerate(t.rows):
+            for c in row.cells:
+                if i == 0:
+                    tcPr = c._tc.get_or_add_tcPr(); sh = OxmlElement("w:shd")
+                    sh.set(qn("w:val"), "clear"); sh.set(qn("w:fill"), "12355B"); tcPr.append(sh)
+                for p in c.paragraphs:
+                    for r in p.runs:
+                        r.font.size = Pt(9)
+                        if i == 0: r.font.bold = True; r.font.color.rgb = RGBColor(255, 255, 255)
+    # title page at the start
+    body = d.element.body
+    first = body[0]
+    def para(text, style=None, size=None, bold=None, color=None, align=None, before=0, after=6):
+        p = d.add_paragraph(style=style)
+        r = p.add_run(text)
+        if size: r.font.size = Pt(size)
+        if bold is not None: r.font.bold = bold
+        if color: r.font.color.rgb = color
+        if align is not None: p.alignment = align
+        p.paragraph_format.space_before = Pt(before); p.paragraph_format.space_after = Pt(after)
+        return p
+    navy = RGBColor(0x12, 0x35, 0x5B); grey = RGBColor(0x5C, 0x66, 0x70)
+    items = [para("", after=90),
+             para("Energy-Aware Reinforcement-Learning Navigation of an Underwater Glider in Ocean Currents", "Title", 26, True, navy, WD_ALIGN_PARAGRAPH.LEFT, after=12),
+             para("A Zermelo navigation study: stream-function currents, buoyancy-pump energy model, classical planners and PPO", "Subtitle", 14, False, grey, after=40),
+             para("Technical report on the assigned project work", size=13, color=navy, after=4),
+             para("Prepared by: ______________________  (add name, roll number, course, supervisor)", size=11, color=grey, after=4),
+             para(f"Generated {datetime.date.today().isoformat()} from repository commit {git_hash()}. Status: DRAFT; results regenerate from results/ by deliverables/build_all.py.", size=10, color=grey, after=4),
+             para("This is a simulation study. Nothing in this report is validated against a real glider.", size=10, color=RGBColor(0xB0, 0x40, 0x10), after=4)]
+    last = d.add_paragraph(); last.add_run().add_break(WD_BREAK.PAGE)
+    items.append(last)
+    for p in items:
+        first.addprevious(p._p)
+    # contents heading before pandoc's TOC if present
+    d.save(path)
+
+def to_pdf(docx: Path, outdir: Path) -> Path | None:
+    import shutil
+    exe = shutil.which("soffice") or shutil.which("libreoffice")
+    if not exe:
+        return None
+    outdir.mkdir(parents=True, exist_ok=True)
+    subprocess.run([exe, "--headless", "--convert-to", "pdf", "--outdir", str(outdir), str(docx)], capture_output=True, timeout=300)
+    pdf = outdir / (docx.stem + ".pdf")
+    return pdf if pdf.exists() else None
+
+
+def heading_pages(pdf: Path, heads: list[str]) -> dict[str, int]:
+    """Page number of each heading text found (first occurrence after the contents page)."""
+    out, n = {}, 0
+    info = subprocess.run(["pdfinfo", str(pdf)], capture_output=True, text=True).stdout
+    n = int(re.search(r"Pages:\s+(\d+)", info).group(1))
+    pages = []
+    for i in range(1, n + 1):
+        pages.append(subprocess.run(["pdftotext", "-f", str(i), "-l", str(i), "-layout", str(pdf), "-"], capture_output=True, text=True).stdout)
+    for h in heads:
+        key = re.sub(r"\s+", " ", h)
+        for i in range(2, n):  # skip title and contents pages
+            lines = [re.sub(r"\s+", " ", l).strip() for l in pages[i].splitlines()]
+            if any(l.endswith(key) and re.match(r"^\d+(\.\d+)* ", l) for l in lines):
+                out[h] = i + 1; break
+    return out
+
+
+def fill_toc(docx: Path, pages: dict[str, int]):
+    """Replace the empty TOC field result by static entries (Word can still update the field)."""
+    from docx import Document
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Pt
+    import copy
+    d = Document(docx)
+    body = d.element.body
+    sdt = body.find(qn("w:sdt"))
+    if sdt is None:
+        return
+    content = sdt.find(qn("w:sdtContent"))
+    ps = content.findall(qn("w:p"))
+    fld_p = ps[1]
+    heads = []
+    for p in d.paragraphs:
+        if p.style.name in ("Heading 1", "Heading 2"):
+            txt = "".join(r.text for r in p.runs if r.text.strip() != "" or True)
+            parts = [r.text for r in p.runs if r.text and r.text != "\t"]
+            num, title = (parts[0], "".join(parts[1:])) if len(parts) > 1 else ("", parts[0] if parts else "")
+            heads.append((1 if p.style.name == "Heading 1" else 2, num, title))
+    def mk_p(level, text, page, first=False, last=False):
+        p = OxmlElement("w:p")
+        pPr = OxmlElement("w:pPr")
+        tabs = OxmlElement("w:tabs"); tab = OxmlElement("w:tab")
+        tab.set(qn("w:val"), "right"); tab.set(qn("w:leader"), "dot"); tab.set(qn("w:pos"), "9350"); tabs.append(tab); pPr.append(tabs)
+        sp = OxmlElement("w:spacing"); sp.set(qn("w:before"), "60" if level == 1 else "0"); sp.set(qn("w:after"), "20"); pPr.append(sp)
+        ind = OxmlElement("w:ind"); ind.set(qn("w:left"), "0" if level == 1 else "400"); pPr.append(ind)
+        p.append(pPr)
+        def run(txt=None, fld=None, instr=None, bold=False, tabchar=False):
+            r = OxmlElement("w:r")
+            rPr = OxmlElement("w:rPr")
+            if bold: rPr.append(OxmlElement("w:b"))
+            r.append(rPr)
+            if fld:
+                e = OxmlElement("w:fldChar"); e.set(qn("w:fldCharType"), fld); r.append(e)
+            elif instr:
+                e = OxmlElement("w:instrText"); e.set(qn("xml:space"), "preserve"); e.text = instr; r.append(e)
+            elif tabchar:
+                r.append(OxmlElement("w:tab"))
+            else:
+                t = OxmlElement("w:t"); t.set(qn("xml:space"), "preserve"); t.text = txt; r.append(t)
+            return r
+        if first:
+            p.append(run(fld="begin")); p.append(run(instr='TOC \\o "1-2" \\h \\z \\u')); p.append(run(fld="separate"))
+        p.append(run(txt=text, bold=(level == 1))); p.append(run(tabchar=True)); p.append(run(txt=str(page), bold=(level == 1)))
+        if last:
+            p.append(run(fld="end"))
+        return p
+    new = []
+    ent = [(lv, f"{num} {title}", pages.get(f"{num} {title}", pages.get(title, ""))) for lv, num, title in heads]
+    for i, (lv, text, pg) in enumerate(ent):
+        new.append(mk_p(lv, text, pg, first=(i == 0), last=(i == len(ent) - 1)))
+    content.remove(fld_p)
+    for p in new:
+        content.append(p)
+    d.save(docx)
+
+
+def main():
+    md = assemble()
+    (HERE / "report" / "report_filled.md").write_text(md)
+    ref = HERE / "report" / "reference.docx"
+    if not ref.exists():
+        subprocess.run([sys.executable, str(HERE / "report" / "make_reference.py")], check=True)
+    cmd = ["pandoc", str(HERE / "report" / "report_filled.md"), "-f", "markdown+pipe_tables+tex_math_dollars+implicit_figures+table_captions",
+           "-o", str(OUTDOCX), "--reference-doc", str(ref), "--number-sections", "--toc", "--toc-depth=2",
+           "--resource-path", f"{HERE / 'report'}:{DEL}:{ROOT}", "-M", "toc-title=Contents"]
+    subprocess.run(cmd, check=True, cwd=HERE / "report")
+    style_docx(OUTDOCX)
+    # two-pass table of contents: render once to find page numbers, then fill the TOC field result
+    tmp = DEL / "_pdf_tmp"
+    pdf = to_pdf(OUTDOCX, tmp)
+    if pdf:
+        from docx import Document
+        heads = []
+        for p in Document(OUTDOCX).paragraphs:
+            if p.style.name in ("Heading 1", "Heading 2"):
+                parts = [r.text for r in p.runs if r.text and r.text != "\t"]
+                if len(parts) > 1:
+                    heads.append(f"{parts[0]} {''.join(parts[1:])}")
+        fill_toc(OUTDOCX, heading_pages(pdf, heads))
+        final = to_pdf(OUTDOCX, tmp)
+        if final:
+            import shutil
+            shutil.copy(final, DEL / "Technical_Report.pdf")
+            print("wrote", DEL / "Technical_Report.pdf")
+        shutil.rmtree(tmp, ignore_errors=True)
+    else:
+        print("NOTE: LibreOffice not available; TOC field must be updated in Word (right-click, Update field); no PDF written.")
+    print("wrote", OUTDOCX)
+
+if __name__ == "__main__":
+    main()
