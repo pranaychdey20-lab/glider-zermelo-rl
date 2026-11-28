@@ -1,4 +1,78 @@
-# HANDOFF (Track A build)
+# HANDOFF
+
+Track D (buoyancy-pump energy model) is the newest work and comes first; the Track A handoff follows unchanged below it.
+
+## Track D: buoyancy-pump energy model (2026-11-28, last updated 23:10 UTC)
+All numbers are from the FRESH test split (seeds 400000-400199, 200 maps), each final model evaluated once as pre-registered in docs/EVAL_PROTOCOL.md (Track D entry, written before any evaluation on these seeds). Sources: `results/b_summary.csv`, `results/b_paired.csv`, `results/b_tradeoff.csv`, `results/b_glide.csv`, raw per-episode rows in `results/eval/b_*.csv`. Regenerate tables and figures with `python run_all.py`; re-run the evaluation from models with `python run_all.py --evaluate-b` (needs `results/runs/b_*/val_model.zip`, git-ignored; it skips CSVs that already exist). Reading = DRAFT. **This is a simulation study. Nothing here is validated against a real glider.**
+
+### What was built
+- `energy_model: legacy | buoyancy` switch. Legacy is unchanged and still the default; a parity test pins the Track A numbers. 61 tests pass.
+- Cycle-averaged buoyancy model (`src/glider_rl/energy.py`):
+  - steady-glide polar from Leonard & Graver 2001;
+  - cycle energy = hotel x time + fixed + pump (2 B d / eta), structured as in Yang 2022;
+  - calibrated to Rudnick & Cole (from abstract) and Yang Fig. 10a.
+- Action: heading change + glide angle in [18.9, 27.2] deg (pitch limits 6-20 deg). Over that range speed is 0.243-0.297 m/s and energy is 7.1-9.2 kJ/km.
+- Sourced vs assumed parameters: docs/ASSUMPTIONS.md. Missing paper values: docs/NEEDS_FROM_USER.md.
+- Sanity check (`results/buoyancy_sanity.csv`):
+  - the independent Petrel-L cycle agrees within 4-9%;
+  - energy per km is 10.7% below Yang Fig. 10a (not independent);
+  - the trade-off holds for every assumption varied except a hotel load of 3.5 W (`results/buoyancy_sensitivity.csv`).
+- Fairness: RL and planner see the same 11 x 11 coarse current map. The planner chooses the glide per edge from 5 levels with the same energy model. New local baseline `compensated` (crab heading from the local current plus glide choice). Planners on the true field (`*_full`) are a separate, labelled privileged experiment.
+- PPO: "stable" (LR decay + target_kl 0.02), VecNormalize observations, checkpoint selected on validation maps 10000-10099. 2M steps per run. 5 seeds at the main weight; 3 seeds at each of 4 other energy weights; 17 runs in total.
+
+### Headline (main weight w_time = w_energy = 1; 91 maps every method solves; RL mean +/- std over 5 seeds; [95% map-bootstrap CI])
+| method | success | time [h] | energy [kJ] | energy / straight (maps both solve) |
+|---|---|---|---|---|
+| straight-line (nominal glide) | 63.0% [56.0, 70.0] | 25.3 | 176.9 | 1.00 |
+| current-compensated (local) | 58.5% [52.0, 65.5] | 24.9 | 182.4 | 1.08 [1.03, 1.15] |
+| planner, time (w_energy = 0) | 91.5% [87.5, 95.0] | 20.7 | 204.2 | 1.17 [1.15, 1.20] |
+| planner, energy-aware (same weights, same coarse map) | 90.0% [85.5, 94.0] | 23.5 | 162.2 | 0.93 [0.91, 0.95] |
+| RL (PPO) | 69.4 +/- 3.0% [63.4, 75.2] | 24.6 +/- 0.7 | 193.2 +/- 5.5 | 1.10 [1.08, 1.13] |
+| random | 5.0% | - | - | - |
+| [privileged] planner, energy, true field | 94.0% [90.5, 97.0] | 23.4 | 161.9 | 0.92 [0.90, 0.94] |
+
+### Pre-registered verdicts (rule: success-difference CI and paired objective ratio J = weighted time + energy)
+- **RL vs energy-aware planner (same information): the planner is better.**
+  - Success is 20.6 points lower for RL (CI -27.1 to -14.3).
+  - On the 151 maps both solve, RL needs more time (ratio 1.07, CI 1.07-1.18), more energy (1.24, CI 1.23-1.35) and has a higher objective (J ratio 1.15, CI 1.15-1.26).
+  - The time-optimal planner also beats RL.
+- **RL vs straight-line: straight-line is better on the pre-registered objective.** RL reaches the goal more often (+6.4 points, CI +3.2 to +9.8) and is 2.1% faster (CI 0.3-4.3%). It uses 10.3% more energy (CI 8.0-12.7%), so its J ratio is 1.04 (CI 1.02-1.06).
+- **RL vs current-compensated: no significant difference on J.** RL has 10.9 points more success (CI 6.0-15.8) but a J ratio of 1.02 (CI 0.98-1.04).
+- **Held-out double gyre** (descriptive):
+  - success: straight 88.0%, compensated 87.0%, planner (energy) 98.0%, RL 91.9 +/- 0.7%;
+  - the planner is again better than RL (J ratio 1.17, CI 1.15-1.22);
+  - RL beats compensated (J ratio 0.94, CI 0.91-0.97);
+  - RL vs straight shows no significant difference.
+
+### Is there a genuine time-energy trade-off? Yes for the planner and the compensated heuristic; not for RL
+- **Planner (energy-aware), across weights.** From w_energy/w_time = 0 to 4, it becomes 15.6% slower (paired time ratio 0.844, CI 0.839-0.849) and uses 31.5% less energy (ratio 1.315, CI 1.304-1.327). On the 82 common maps that is 21.0 h / 206.9 kJ vs 25.3 h / 157.8 kJ. It does this by flying a shallower glide: mean 27.0 deg at ratio 0, 20.8 deg at ratio 1, 19.4 deg at ratio 4. Ratios 4 and 16 are the same point.
+- **RL.** No pair of RL weights meets the pre-registered trade-off test. RL points sit at 23.8-24.9 h and 194-203 kJ with no monotone ordering. All of them are dominated by the planner: slower than planner ratio 1 and more energy than planner ratio 0.25.
+- Figure: `results/figures/b_pareto.png`.
+
+### Why RL loses (diagnosis from saved logs; causes NOT tested by a new experiment, scope was frozen)
+1. **RL did not learn to use the glide setting.** Its mean glide is 22.5-23.8 deg for every seed at every weight (`results/b_glide.csv`). That is the midpoint of the action range (23.0 deg), where an untrained Gaussian policy starts. The planner moves its glide by 8 deg with the weight. So RL pays for a steeper-than-nominal glide in energy without getting the planner's speed. This alone explains most of the +24% energy against the planner and the missing trade-off.
+2. **Learning stalled early.**
+   - Validation success plateaued at 0.62-0.71 from the first check (200k steps).
+   - 9 of 17 selected checkpoints are from 200k or 400k steps.
+   - Training success rose only from 0.64 to 0.68 over 2M steps (`results/runs/b_*/val_log.csv`, `episodes.csv`).
+   - approx_kl sat at 0.013-0.022 while target_kl was 0.02, so updates were often cut short.
+3. **Information is not the bottleneck.** With the same coarse map the planner reaches 90%; with the true field, 94%. RL with that map reaches 69%, only about 11 points above the local heuristic.
+4. **Likely causes (untested).**
+   - The glide's effect on one 10-minute step's reward is small next to the progress shaping.
+   - The KL limit and LR decay keep updates small.
+   - A plain MLP has to read 242 coarse-map entries.
+   - Compared with Track A (legacy model: 80-85% success), the larger observation and the 2-D action made learning harder.
+
+### Not done
+- No experiment to test the diagnosis: no reward rescaling for the glide, no larger target_kl, no CNN on the coarse map, no residual RL on the planner. Scope was frozen before the deadline.
+- No forecast or look-ahead variant.
+- No mission range in km: no battery-capacity source was read.
+- Turning cost is 0 in the buoyancy model; no turning-cost paper was read.
+- Paywalled papers listed in docs/NEEDS_FROM_USER.md were not read.
+
+---
+
+## Track A build (legacy energy model)
 
 Last updated: 2026-11-18 08:05 IST (02:35 UTC). All numbers below are measured on the 200 TEST maps (seeds 100000-100199) unless stated, and are regenerated by `python run_all.py` from the raw per-episode CSVs in `results/eval/`. Reading of the numbers = DRAFT (one person's interpretation, not peer-reviewed).
 

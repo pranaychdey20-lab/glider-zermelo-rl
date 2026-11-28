@@ -171,8 +171,30 @@ Stage 7: (1) the planner has global knowledge of the currents; quantifying the g
 2. Why does a higher hotel load favour steeper (faster) glides?
 3. What would you need to turn "range per energy" into a mission range in km?
 
+### D4. The experiment: does RL beat the planner, and is there a trade-off?
+**What was done.**
+- 17 PPO runs: 5 seeds at the main weight, plus 3 seeds at each of 4 other energy weights.
+- Every final model and baseline was evaluated once on 200 fresh maps, using decision rules written down before looking.
+- `results/b_glide.csv` records which glide each method flew.
+
+**Key idea.** A trade-off only exists if some method *uses* it.
+- The planner does: ask it for speed and it glides steeply (27 deg, 21 h, 207 kJ); ask it for thrift and it glides shallowly (19 deg, 25 h, 158 kJ).
+- RL flew about 23 deg at every weight. That is the middle of its action range, where an untrained policy starts. So it never learned the second action, and it lost to the planner on both time and energy.
+- Same information (the coarse map) did not close the gap. The bottleneck is learning, not information.
+
+**Change this and watch.** `python -c "import pandas as pd; print(pd.read_csv('results/b_glide.csv'))"`. Compare planner_energy_r0 ... r16 with rl_r0 ... rl_r16. Then open `results/figures/b_pareto.png`: the planner traces a curve, RL is a cloud.
+
+**Explain it back.**
+1. RL succeeds more often than straight-line but "loses" to it under the pre-registered rule. How can both be true?
+2. Why is a mean glide equal to the action-range midpoint a warning sign for a learned policy?
+3. The planner with the true field is only about 4 points better than with the coarse map. What does that say about why RL loses?
+
 ### Answers (Track D)
 D1: (1) the drag scale k is calibrated so the speed at the reference glide is 0.26 m/s for whatever B we assume; B and k only appear as B/k in the speed, so B only matters through the pump energy. (2) shallow glides are slow, and the hotel load is paid per hour; with a big hotel load the time saved by a steeper glide can outweigh the extra pump strokes (Yang 2022 Fig. 4a: the optimal pitch rises with hotel load). (3) it proves the code implements L&G's equations correctly with their coefficients; it does not prove the coefficients describe an ocean glider (ROGUE is an 11 kg lab vehicle).
 
 D2: (1) without turning cost an edge's cost depends only on that edge, so the cheapest glide per edge gives the cheapest path; with turning cost the cost depended on the previous edge's heading, which needs the direction in the node. (2) RL sees a finer 5 x 5 local patch (2 km spacing) every step and the coarse map updated in time; the planner computes a global optimum on the coarse map with a search RL has to approximate. (3) it uses exactly the local current RL can observe and the same glide choices, so beating it shows RL learned more than local current compensation.
 D3: (1) the Spray speed and range rows (calibrated / geometric) and the Fig. 10a rows (E0 fitted to them); only how close they are to the fitted line could differ. (2) the hotel load is paid per hour; a faster glide spends fewer hours per km, which offsets the extra pump strokes. (3) the usable battery energy (Yang eq. 12: battery mass x energy density x discharge efficiency), which none of the papers we read gives for a specific glider.
+D4:
+(1) The rule compares the weighted time + energy objective on maps both solve. RL reaches the goal on more maps and is slightly faster, but it spends 10% more energy, so its objective is worse. Success and efficiency are different questions.
+(2) A Gaussian policy starts with mean action 0, which maps to the middle of the range. If the mean never moves, the policy is not using that action, and the glide cannot respond to the weights or to the currents.
+(3) Fine-scale information is worth little here; the planner already does well with the same coarse map RL sees. The RL gap is therefore about learning (credit assignment for the glide, small PPO updates, reading the map with an MLP), not about missing information.
