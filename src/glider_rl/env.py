@@ -32,6 +32,11 @@ Observation variants (``env.obs_variant``, Track E, Gunnarson et al. 2021 observ
 Track E options (defaults reproduce Track D exactly): ``env.reward.dense_scale`` multiplies
 the time, energy and progress terms (Gunnarson's x10 shaping scale; terminal terms unchanged);
 ``buoyancy.glide_action_gain`` g maps the glide action as clip(g * a) before the linear map.
+Glide-control diagnostics (``env.action_mode``, buoyancy only; default ``continuous``):
+    split     the agent outputs ONLY the glide (Box(1)); the heading is the compensated rule's
+              crab heading from the local current at the chosen glide's speed (baselines.py)
+    discrete  MultiDiscrete([13, 5]): heading change in 13 levels (-30..30 deg, 5 deg apart)
+              and the glide as one of the planner's 5 levels
 
 Reward per step (each term logged in ``info['reward_terms']``):
     - w_time * dt / T_scale                    T_scale = d0 / V   (still-water straight time)
@@ -110,7 +115,17 @@ class GliderEnv(gym.Env):
             self.e_max = p_max * self.dt * self.max_steps
         else:
             self.e_max = step_energy(self.max_turn, self.dt, cfg) * self.max_steps
-        self.action_space = gym.spaces.Box(-1.0, 1.0, (2 if self.buoy else 1,), np.float32)
+        self.action_mode = e.get("action_mode", "continuous")
+        if self.action_mode == "continuous":
+            self.action_space = gym.spaces.Box(-1.0, 1.0, (2 if self.buoy else 1,), np.float32)
+        elif not self.buoy:
+            raise ValueError("env.action_mode split/discrete needs energy_model: buoyancy")
+        elif self.action_mode == "split":
+            self.action_space = gym.spaces.Box(-1.0, 1.0, (1,), np.float32)
+        elif self.action_mode == "discrete":
+            self.action_space = gym.spaces.MultiDiscrete([13, len(self.glide.levels)])
+        else:
+            raise ValueError(f"unknown env.action_mode {self.action_mode}")
         self.observation_space = gym.spaces.Box(-10.0, 10.0, (self.obs_dim,), np.float32)
         self.task: Task | None = None
         self.state: GliderState | None = None
@@ -191,9 +206,27 @@ class GliderEnv(gym.Env):
         self.energies = [0.0] if self.record else []
         return self._obs(), {"map_seed": int(map_seed), "kind": self.task.kind}
 
+    def _to_continuous(self, action) -> np.ndarray:
+        """Map a split / discrete action onto the continuous [turn, glide] action."""
+        a = np.asarray(action).ravel()
+        if self.action_mode == "discrete":
+            g = float(self.glide.levels[int(a[1])])
+            return np.array([(int(a[0]) - 6) / 6.0, self.glide.gamma_to_action(g) / self.glide_gain])
+        from .planner import crab_heading   # local import (planner imports baselines -> env)
+        from .utils import wrap_angle
+        ga = float(np.clip(self.glide_gain * float(a[0]), -1, 1))
+        vh = self.glide.speed_power(self.glide.action_to_gamma(ga))[0]
+        s = self.state
+        d = self.task.goal - s.pos
+        d = d / max(np.linalg.norm(d), 1e-9)
+        u, v = self.task.field.velocity(s.x, s.y, s.t)
+        h = float(crab_heading(np.array([float(u), float(v)]), d, vh)[0])
+        turn = float(np.clip(wrap_angle(h - s.heading) / self.max_turn, -1, 1))
+        return np.array([turn, float(a[0])])
+
     def step(self, action):
         r_cfg = self.cfg["env"]["reward"]
-        a = np.asarray(action, float).ravel()
+        a = np.asarray(action, float).ravel() if self.action_mode == "continuous" else self._to_continuous(action)
         dh = float(np.clip(a[0], -1, 1)) * self.max_turn
         gamma = None
         if self.buoy:

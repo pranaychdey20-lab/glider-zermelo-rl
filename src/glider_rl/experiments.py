@@ -79,6 +79,14 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
         runs += [Run(f"e_tune_{name}_s{s}", s, ov, "e_tune", config=bc) for s in range(n_seeds)]
     for name, ov in E_TUNE.items():   # extra seeds 3-4 (only the selected configuration is launched)
         runs += [Run(f"e_tune_{name}_s{s}", s, ov, f"e_best_{name}", config=bc) for s in (3, 4)]
+    # Track E glide-control diagnostics (EVAL_PROTOCOL.md Track E addendum): main weight 3 seeds,
+    # plus seed 0 at w_energy/w_time = 0 and 4 for the pre-registered "glide learned" criterion.
+    for mode in ("split", "discrete"):
+        runs += [Run(f"e_diag_{mode}_s{s}", s, [f"env.action_mode={mode}"], "e_diag", config=bc) for s in range(n_seeds)]
+        for r in (0.0, 4.0):
+            wt, we = pareto_weights(r)
+            runs.append(Run(f"e_diag_{mode}_r{r:g}_s0", 0, [f"env.action_mode={mode}", f"env.reward.w_time={wt}",
+                                                            f"env.reward.w_energy={we}"], "e_diag_w", config=bc))
     return runs
 
 
@@ -123,7 +131,7 @@ def launch(runs: list[Run], parallel: int, timesteps: int | None) -> None:
 def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto", "e_obs", "e_tune",
+    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto", "e_obs", "e_tune", "e_diag", "e_diag_w",
                              *[f"e_best_{k}" for k in E_TUNE]])
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--timesteps", type=int, default=None, help="override ppo.total_timesteps")

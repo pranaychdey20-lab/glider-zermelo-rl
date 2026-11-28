@@ -186,3 +186,17 @@ def test_dense_scale_and_glide_gain():
     _, _, _, _, i1 = sc.step(np.array([0.0, 0.3]))        # 3 * 0.3 = 0.9 -> same glide
     for k in ("time", "energy", "progress"):
         assert i1["reward_terms"][k] == pytest.approx(10 * i0["reward_terms"][k])
+
+
+def test_split_and_discrete_action_modes():
+    for mode, act in (("split", np.array([-1.0], np.float32)), ("discrete", np.array([6, 0]))):
+        cfg = with_overrides(BUOY, env__action_mode=mode)
+        env = GliderEnv(cfg)
+        check_env(env, skip_render_check=True)
+        env.reset(seed=0, options={"map_seed": 10002})
+        while True:
+            _, _, term, trunc, info = env.step(act)
+            if term or trunc:
+                break
+        g = info["episode_metrics"]["glide_mean_deg"]
+        assert g == pytest.approx(np.rad2deg(env.glide.gamma_lo), abs=1e-6)   # shallowest glide every step

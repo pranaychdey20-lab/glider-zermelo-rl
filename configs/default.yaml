@@ -76,6 +76,7 @@ env:
   fixed_map_seed: null     # ablation: train on a single map
   global_map: false        # add a coarse world-frame current map of the whole domain to the observation
   obs_variant: full        # full | goal (flow-blind) | goal_current (Track E observation study)
+  action_mode: continuous  # continuous | split (RL glide only, heading = compensated rule) | discrete (13 x 5 levels)
   global_map_n: 11         # n x n samples (5 km spacing on 50 km), same grid the 'coarse' planner uses
   reward:
     w_time: 1.0
