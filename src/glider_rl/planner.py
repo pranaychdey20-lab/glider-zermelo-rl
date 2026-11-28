@@ -9,6 +9,16 @@ heading change between consecutive edges:
 which is the RL reward's time+energy part (both divided by the same T_scale).
 w_energy = 0 gives the time-optimal planner. Time-varying fields are planned on a frozen
 snapshot and re-planned every ``planner.replan_every`` steps.
+
+Buoyancy energy model (Track D): on every edge the planner also chooses the glide angle
+from ``buoyancy.planner_glide_levels`` evenly spaced values in [gamma_lo, gamma_hi]
+(the same model as RL): per glide g the edge time is T_g = length / s(v_h(g)) and
+    cost = (w_time + w_energy * P(g) / P(nominal)) * T_g  [+ turn term if e_turn > 0]
+and the cheapest glide is kept (edges are independent, so this per-edge minimum is exact
+on the graph). The path follower flies each segment at the glide chosen for it.
+``planner.field_info: coarse`` plans on the coarse global map the RL agent observes
+(fields.CoarseSnapshot) instead of the true field; the follower then uses the local
+current at the glider, which the RL agent also observes.
 """
 from __future__ import annotations
 
@@ -20,8 +30,9 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 
 from .baselines import heading_to_action, straight_line_policy
+from .energy import glide_model, is_buoyancy
 from .env import GliderEnv
-from .fields import CurrentField
+from .fields import CoarseSnapshot, CurrentField
 from .utils import wrap_angle
 
 MOVES = np.array([(1, 0), (2, 1), (1, 1), (1, 2), (0, 1), (-1, 2), (-1, 1), (-2, 1),
@@ -52,6 +63,7 @@ class Plan:
     waypoints: np.ndarray
     cost: float
     ok: bool
+    glides: np.ndarray | None = None   # glide angle [rad] flown INTO each waypoint (buoyancy model)
 
 
 def plan_path(field: CurrentField, start: np.ndarray, goal: np.ndarray, heading0: float,
@@ -72,10 +84,28 @@ def plan_path(field: CurrentField, start: np.ndarray, goal: np.ndarray, heading0
     mx = coords[I][..., None] + 0.5 * MOVES[:, 0] * sp
     my = coords[J][..., None] + 0.5 * MOVES[:, 1] * sp
     u, v = field.velocity(mx, my, t0)
-    head, speed = crab_heading(np.stack([u, v], -1), np.broadcast_to(dirs, mx.shape + (2,)), V)
-    valid = inside & (speed > 0)
-    T = np.where(valid, length / np.maximum(speed, 1e-9), np.inf)
-    cost_move = (w_time + w_energy) * T                          # (n, n, K)
+    cvec, dvec = np.stack([u, v], -1), np.broadcast_to(dirs, mx.shape + (2,))
+    glide_idx = None
+    if is_buoyancy(cfg):
+        m = glide_model(cfg)
+        turn_w = w_energy * m.e_turn_w / m.nom.power * cfg["glider"]["dt_s"] / np.pi
+        heads, costs = [], []
+        for g in m.levels:
+            vh, pw = m.speed_power(g)
+            h_g, s_g = crab_heading(cvec, dvec, vh)
+            T_g = np.where(inside & (s_g > 0), length / np.maximum(s_g, 1e-9), np.inf)
+            heads.append(h_g)
+            costs.append((w_time + w_energy * pw / m.nom.power) * T_g)
+        costs_a = np.stack(costs, -1)
+        glide_idx = np.argmin(costs_a, -1)                       # (n, n, K)
+        cost_move = np.take_along_axis(costs_a, glide_idx[..., None], -1)[..., 0]
+        head = np.take_along_axis(np.stack(heads, -1), glide_idx[..., None], -1)[..., 0]
+        valid = np.isfinite(cost_move)
+    else:
+        head, speed = crab_heading(cvec, dvec, V)
+        valid = inside & (speed > 0)
+        T = np.where(valid, length / np.maximum(speed, 1e-9), np.inf)
+        cost_move = (w_time + w_energy) * T                      # (n, n, K)
 
     node = lambda i, j, k: (i * n + j) * K + k                   # noqa: E731
     src_id = n * n * K
@@ -106,15 +136,22 @@ def plan_path(field: CurrentField, start: np.ndarray, goal: np.ndarray, heading0
     best = goal_nodes[np.argmin(dist[goal_nodes])]
     if not np.isfinite(dist[best]):
         return Plan(np.array([start, goal]), float("inf"), False)
-    path = []
+    path, gl = [], []
     cur = best
     while cur != src_id and cur >= 0:
-        cell = cur // K
-        path.append((coords[cell // n], coords[cell % n]))
+        cell, k = cur // K, cur % K
+        ci, cj = cell // n, cell % n
+        path.append((coords[ci], coords[cj]))
+        if glide_idx is not None:   # glide on the edge arriving here (from cell - move k)
+            gl.append(glide_model(cfg).levels[glide_idx[ci - MOVES[k, 0], cj - MOVES[k, 1], k]])
         cur = pred[cur]
     path.append((coords[si], coords[sj]))
     wps = np.array(path[::-1] + [tuple(goal)], float)
-    return Plan(wps, float(dist[best]), True)
+    glides = None
+    if glide_idx is not None:
+        gl = gl[::-1]
+        glides = np.array([gl[0]] + gl + [gl[-1]]) if gl else None
+    return Plan(wps, float(dist[best]), True, glides)
 
 
 class PlannerPolicy:
@@ -134,7 +171,11 @@ class PlannerPolicy:
 
     def _replan(self, env: GliderEnv) -> None:
         s = env.state
-        self.plan = plan_path(env.task.field, s.pos, env.task.goal, s.heading, s.t,
+        field = env.task.field
+        if self.cfg["planner"].get("field_info", "full") == "coarse":
+            n = int(self.cfg["env"].get("global_map_n", 11))
+            field = CoarseSnapshot(field, s.t, self.cfg["domain"]["size_m"], n)
+        self.plan = plan_path(field, s.pos, env.task.goal, s.heading, s.t,
                               self.cfg, self.w_time, self.w_energy)
         self.idx = 0
 
@@ -153,5 +194,9 @@ class PlannerPolicy:
         vec = target - pos
         dvec = vec / max(np.linalg.norm(vec), 1e-9)
         u, v = env.task.field.velocity(pos[0], pos[1], env.state.t)
+        if env.buoy:
+            g = env.glide.gamma_nom if self.plan.glides is None else float(self.plan.glides[min(self.idx + 1, len(wps) - 1)])
+            h, _ = crab_heading(np.array([float(u), float(v)]), dvec, env.glide.speed_power(g)[0])
+            return heading_to_action(float(h), env, g)
         h, _ = crab_heading(np.array([float(u), float(v)]), dvec, env.V)
         return heading_to_action(float(h), env)

@@ -4,7 +4,13 @@ Ground velocity = V (cos h, sin h) + current(x, y, t).  The heading h is held co
 over a control step of length dt and the position is integrated with RK2 (midpoint)
 or explicit Euler, optionally with several sub-steps.
 
-ENERGY MODEL (ASSUMPTION, not a physical glider model):
+Two energy models, selected by ``cfg['energy_model']``:
+
+``buoyancy``: dive-cycle-averaged buoyancy-pump model (see energy.py); the glide angle
+gamma sets the horizontal through-water speed v_h(gamma) and the power P(gamma);
+e_step = (P(gamma) + e_turn * |dh| / pi) * dt.
+
+``legacy`` (default; all Track A results). ENERGY MODEL (ASSUMPTION, not a physical glider model):
     e_step = (e_hotel + e_turn * |dh| / pi) * dt      [J]
 with e_hotel, e_turn in W and dh the heading change applied at the start of the step.
 Real glider energy is dominated by the buoyancy pump and the hotel load; heading
@@ -18,6 +24,7 @@ from typing import Any
 
 import numpy as np
 
+from .energy import glide_model, is_buoyancy
 from .fields import CurrentField
 from .utils import wrap_angle
 
@@ -31,6 +38,7 @@ class GliderState:
     heading: float
     t: float = 0.0
     energy: float = 0.0
+    glide: float = float("nan")   # glide angle [rad] of the last step (buoyancy model only)
 
     @property
     def pos(self) -> np.ndarray:
@@ -68,11 +76,26 @@ def step_energy(dheading: float, dt: float, cfg: dict[str, Any]) -> float:
     return (e["e_hotel_w"] + e["e_turn_w"] * abs(float(dheading)) / np.pi) * dt
 
 
-def step(state: GliderState, dheading: float, field: CurrentField, cfg: dict[str, Any]) -> GliderState:
-    """Apply a heading change [rad], then integrate one control step."""
+def buoyancy_step_energy(dheading: float, gamma: float, dt: float, cfg: dict[str, Any]) -> float:
+    """Energy [J] of one step under the buoyancy model at glide angle ``gamma`` (never negative)."""
+    m = glide_model(cfg)
+    return (m.speed_power(gamma)[1] + m.e_turn_w * abs(float(dheading)) / np.pi) * dt
+
+
+def step(state: GliderState, dheading: float, field: CurrentField, cfg: dict[str, Any],
+         gamma: float | None = None) -> GliderState:
+    """Apply a heading change [rad], then integrate one control step.
+
+    ``gamma`` (glide angle [rad]) is used only by the buoyancy model (None -> nominal glide).
+    """
     g = cfg["glider"]
     heading = float(wrap_angle(state.heading + dheading))
-    p = integrate(field, state.pos, state.t, heading, g["speed_mps"], g["dt_s"],
-                  g["substeps"], g["integrator"])
-    return GliderState(float(p[0]), float(p[1]), heading, state.t + g["dt_s"],
-                       state.energy + step_energy(dheading, g["dt_s"], cfg))
+    if is_buoyancy(cfg):
+        m = glide_model(cfg)
+        gamma = m.gamma_nom if gamma is None else float(np.clip(gamma, m.gamma_lo, m.gamma_hi))
+        speed = m.speed_power(gamma)[0]
+        e = buoyancy_step_energy(dheading, gamma, g["dt_s"], cfg)
+    else:
+        speed, e, gamma = g["speed_mps"], step_energy(dheading, g["dt_s"], cfg), float("nan")
+    p = integrate(field, state.pos, state.t, heading, speed, g["dt_s"], g["substeps"], g["integrator"])
+    return GliderState(float(p[0]), float(p[1]), heading, state.t + g["dt_s"], state.energy + e, gamma)

@@ -40,3 +40,35 @@ Every modelling choice that is not dictated by the spec, and every deviation, is
 - **Evaluation uses 1 torch thread** per process (multi-threaded inference on 4 shared cores was ~10x slower); this does not change any result (deterministic actions).
 - **Extra experiments** (pre-registered in EVAL_PROTOCOL.md): `long` (6M steps) and `stable` (linear LR decay + target_kl 0.02). Config defaults (`ppo.lr_schedule: constant`, `ppo.target_kl: null`) keep the main runs exactly as trained.
 - **Paired RL-vs-baseline ratios** (`results/paired_ratios.csv`): per-map ratio on maps both solve, mean +/- std over training seeds, bootstrap CI over maps of the seed-averaged per-map ratio (same recipe as the energy ratio in the summary).
+
+## Track D: buoyancy-pump energy model (added 2026-11-28; `energy_model: buoyancy`)
+The legacy model above is unchanged and still the default (`configs/default.yaml`, `energy_model: legacy`); a parity test (`tests/test_energy.py::test_legacy_numbers_unchanged`) pins Track A numbers. The new model is selected by `configs/buoyancy.yaml` (inherits default.yaml). Equations: `src/glider_rl/energy.py` docstring.
+
+**What was actually read (full text):** Leonard & Graver 2001 (Princeton PDF) and Yang, Liang, Wang, Yang 2022, *Optimal matching analysis of net buoyancy and pitching angle* (China Ocean Eng. 36(5), SciEngine PDF). **Not read (paywalled):** Song 2019/2021, Asakawa 2016, Rudnick & Cole 2011 full text; for R&C only the numbers quoted from its abstract in `literature/*.md` are used.
+
+### Parameters: sourced vs assumed
+| parameter | value | status / source |
+|---|---|---|
+| steady-glide force balance, angle-of-attack quadratic, minimum glide angle | L&G eqs. 39-42 | SOURCED (L&G 2001, read) |
+| polar shape K_D0, K_D, K_L (K_L0 = 0) | 18, 109, 306 N s^2/m^2 | SOURCED: L&G ROGUE values (lab vehicle, 11 kg). Used for the SHAPE of speed vs glide angle only; the test suite reproduces L&G Table II (alpha 6.3 deg / V 0.30 m/s at 30 deg; 3.5 deg / 0.37 m/s at 45 deg). Applying a lab-vehicle polar shape to an ocean glider is an ASSUMPTION. |
+| drag scale k (multiplies the K's) | 0.83 (with B = 4 N) | CALIBRATED: horizontal speed 0.26 m/s at the reference glide (R&C, from abstract) |
+| reference glide angle (nominal setting) | atan(2 km / 5.3 km) = 20.7 deg | from R&C abstract numbers (1000 m and back over 5.3 km) |
+| dive depth | 1000 m | from R&C abstract and Yang 2022 (both reference cycles are 1000 m) |
+| allowed glide-angle range | 18.9-27.2 deg | SOURCED pitch limits 6 deg < abs(pitch) < 20 deg (Yang 2022 eqs. 25-26) mapped through the polar (pitch = gamma - alpha) |
+| hotel load | 0.5 W | SOURCED range 0.5-3.5 W (Yang 2022); 0.5 W also = legacy e_hotel |
+| non-hotel energy per 1000-m cycle E0 | 29.4 kJ | DERIVED: least-squares line through four points read off Yang 2022 Fig. 10a (Petrel-L curve: 0.150/0.110/0.078/0.058 m/J at 0.5/1/2/3.5 W; reading error about +-0.005 m/J) times the Petrel-L cycle range 5463 m (Yang 2022 sec. 7). The line fits the reads within 0.01 m/J and implies a Petrel-L horizontal speed of 0.288 m/s (sea-trial model: 5463 m / 327 min = 0.278 m/s), so the "hotel x time + constant per cycle" structure is consistent with that figure. |
+| pump share of E0 | 0.7 | ASSUMED (range 0.5-0.9; sensitivity in `results/buoyancy_sanity.csv`) |
+| net buoyancy B | 4 N | ASSUMED (Yang 2022 range 1-10 N). B does not change speed (calibration absorbs it); with the pump share it fixes the implied pump efficiency eta = 2 B d / E_pump = 0.39 |
+| pump energy vs depth and B | E_pump = 2 B d / eta | PHYSICS (work p dV against hydrostatic pressure, dV = 2B/(rho g)); oil intake at the surface taken as free (Yang 2022 sec. 4 says the diving-preparation pump energy is much smaller than the climbing-preparation one) |
+| surface time per cycle, communications per surfacing | inside E_fixed = 8.8 kJ; time 0 | ASSUMED |
+| turning cost | 0 W | ASSUMED (no turning-cost paper read; Mahmoudian 2010/2013 not read) |
+| net-buoyancy loss with depth, density / temperature variation (Yang eq. 9) | ignored | ASSUMED (Yang 2022 also ignores it in its matching analysis, sec. 4) |
+| currents | depth-averaged, the same 2-D fields as legacy | ASSUMED (the glider sees the same horizontal current over the whole dive) |
+
+### Modelling choices
+- **Cycle averaging.** A 1000 m cycle takes 3.7-6.7 h; the 10-min control step is far shorter, so each step uses the cycle-averaged horizontal speed v_h(gamma) and power P(gamma). Changing the glide angle mid-cycle is therefore idealised (in reality the angle can be changed at any time via pitch, but the pump strokes happen at the turning points).
+- **Action.** Buoyancy mode: 2 actions in [-1, 1]: heading change (as before, 30 deg/step limit) and glide setting mapped LINEARLY onto [gamma_lo, gamma_hi] = [18.9, 27.2] deg. Over that range v_h = 0.243-0.297 m/s and energy per km = 7.08-9.23 kJ/km (power 1.72-2.74 W); steeper is faster and more expensive per km (tested). Above about 35 deg v_h falls again, so steeper glides would be dominated anyway.
+- **Reward.** Same form as legacy; T_scale = d0 / v_h(nominal), E_scale = P(nominal) * T_scale.
+- **Observation (buoyancy).** Legacy 62 entries (currents divided by v_h(nominal)) + last glide setting + an 11 x 11 coarse world-frame current map of the whole domain (5 km spacing, 242 entries) = 305.
+- **Fairness (main comparison).** The planner plans on exactly that 11 x 11 map (bilinear interpolation, `fields.CoarseSnapshot`), chooses the glide per edge from 5 evenly spaced angles in the same range with the same energy model, and its path follower uses the local current at the glider (which RL also observes). The privileged planner on the true 1 km field (`planner_*_full`) is reported as a separately labelled experiment.
+- **Baselines.** `straight` = nose at goal, nominal glide. `compensated` (PAPER_TO_BUILD row 6; local information only) = Zermelo crab heading towards the goal from the local current, glide chosen from the planner's 5 levels to minimise (w_time + w_energy P/P_nom) / ground speed towards the goal; `compensated_nom` = same at the nominal glide.

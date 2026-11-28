@@ -287,3 +287,26 @@ def make_task(seed: int, cfg: dict[str, Any], kind: str | None = None) -> Task:
     kind = kind or choose_kind(seed, cfg)
     start, goal = sample_start_goal(seed, cfg)
     return Task(int(seed), kind, make_field(seed, cfg, kind), start, goal)
+
+
+class CoarseSnapshot(CurrentField):
+    """Frozen, coarse view of a field: samples on an n x n grid at time t0, bilinear in between.
+
+    This is exactly the information in the RL agent's ``global_map`` observation; the
+    'coarse' planner plans on it (docs/ASSUMPTIONS.md, Track D fairness).
+    """
+
+    def __init__(self, field: CurrentField, t0: float, size: float, n: int) -> None:
+        from scipy.interpolate import RegularGridInterpolator
+
+        self.xy = np.linspace(0.0, size, n)
+        X, Y = np.meshgrid(self.xy, self.xy, indexing="ij")
+        u, v = field.velocity(X.ravel(), Y.ravel(), t0)
+        kw = {"method": "linear", "bounds_error": False, "fill_value": None}
+        self._u = RegularGridInterpolator((self.xy, self.xy), np.asarray(u).reshape(n, n), **kw)
+        self._v = RegularGridInterpolator((self.xy, self.xy), np.asarray(v).reshape(n, n), **kw)
+
+    def velocity(self, x, y, t=0.0):
+        x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+        pts = np.stack([x.ravel(), y.ravel()], -1)
+        return self._u(pts).reshape(x.shape), self._v(pts).reshape(x.shape)

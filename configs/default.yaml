@@ -1,4 +1,8 @@
 # Default configuration for glider-zermelo-rl. All units SI unless noted.
+# energy_model: legacy (hotel x time + turn cost, constant 0.3 m/s; all Track A results) or
+# buoyancy (dive-cycle-averaged buoyancy-pump model, glide angle is a second action;
+# see src/glider_rl/energy.py and configs/buoyancy.yaml). Default stays legacy.
+energy_model: legacy
 domain:
   size_m: 50000.0          # square domain side (50 km)
   margin_m: 3000.0         # start/goal kept this far from the edges
@@ -17,6 +21,26 @@ glider:
 energy:                    # ASSUMPTION: e_step = (e_hotel + e_turn*|dh|/pi) * dt   [J]
   e_hotel_w: 0.5           # constant hotel load [W]
   e_turn_w: 5.0            # extra power for a 180 deg heading change in one step [W]
+
+buoyancy:                 # used only when energy_model: buoyancy. Sources: docs/ASSUMPTIONS.md
+  polar: {K_D0: 18.0, K_D: 109.0, K_L: 306.0}   # Leonard & Graver 2001 ROGUE [N s^2/m^2]; shape only
+  calibration:
+    depth_m: 1000.0        # Rudnick & Cole 2011 (from abstract): 1000 m dive and back
+    range_m: 5300.0        #   ... covers 5.3 km
+    v_h_mps: 0.26          #   ... horizontal speed 0.26 m/s (calibrates the drag scale)
+    fig10a_hotel_w: [0.5, 1.0, 2.0, 3.5]                    # Yang et al. 2022 Fig. 10a (read off the plot)
+    fig10a_range_per_energy_m_per_J: [0.150, 0.110, 0.078, 0.058]   # Petrel-L curve, +-0.005 reading error
+    petrel_cycle_range_m: 5463.0   # Yang 2022 sec. 7: model cycle range of Petrel-L (1000 m dive)
+    petrel_depth_m: 1000.0
+  dive_depth_m: 1000.0     # dive depth used in the simulation (same as the reference cycles)
+  hotel_w: 0.5             # Yang 2022: hotel load range 0.5-3.5 W; 0.5 W = legacy e_hotel
+  pitch_min_deg: 6.0       # Yang 2022 eqs. 25-26: 6 deg < |pitch| < 20 deg -> glide-angle range
+  pitch_max_deg: 20.0
+  nominal_glide_deg: null  # null -> reference glide of Rudnick & Cole (atan(2 km / 5.3 km) = 20.7 deg)
+  net_buoyancy_n: 4.0      # ASSUMED (Yang 2022 range 1-10 N); only sets the implied pump efficiency
+  pump_fraction: 0.7       # ASSUMED share of the non-hotel cycle energy spent by the pump (0.5-0.9)
+  e_turn_w: 0.0            # ASSUMED: heading changes free (no turning-cost source read)
+  planner_glide_levels: 5  # discrete glide angles the planner (and the compensated baseline) choose from
 
 fields:
   train_mix: {eddies: 0.7, jet: 0.3}   # field type probabilities for train/val/test maps
@@ -49,6 +73,8 @@ env:
   obs_noise_std_mps: 0.0   # Gaussian noise on observed currents
   observe_current: true    # ablation switch: false -> current entries zeroed
   fixed_map_seed: null     # ablation: train on a single map
+  global_map: false        # add a coarse world-frame current map of the whole domain to the observation
+  global_map_n: 11         # n x n samples (5 km spacing on 50 km), same grid the 'coarse' planner uses
   reward:
     w_time: 1.0
     w_energy: 1.0
@@ -62,11 +88,13 @@ splits:                    # fixed BEFORE looking at any results
   val: [10000, 10099]
   test: [100000, 100199]
   confirm: [200000, 200199]   # used once, for the exploratory `stable` variant (EVAL_PROTOCOL.md)
+  fresh: [400000, 400199]     # Track D buoyancy study: final test split, evaluated once per final model
 
 planner:
   grid_spacing_m: 1000.0
   lookahead_m: 2000.0      # path follower look-ahead distance
   replan_every: 36         # steps between replans for time-varying fields only (0 = plan once)
+  field_info: full         # full (true field, privileged) | coarse (same global_map grid the RL agent sees)
 
 ppo:
   n_envs: 8
@@ -85,6 +113,9 @@ ppo:
   net_arch: [128, 128]
   log_std_init: 0.0        # initial log std of the Gaussian policy
   torch_threads: 1
+  normalize_obs: false     # VecNormalize on observations (stats saved next to the model)
+  val_every: 0             # >0: evaluate on validation maps every N steps, keep the best (val_model.zip)
+  val_maps: 100            # number of validation maps (from splits.val) used for checkpoint selection
 
 eval:
   n_bootstrap: 2000

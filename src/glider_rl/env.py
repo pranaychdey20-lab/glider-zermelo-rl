@@ -15,6 +15,15 @@ GOAL FRAME: x-axis = direction from the glider to the goal (b = bearing to goal)
     [60:62] sin(b), cos(b)                   goal-frame orientation in the world
 See docs/ASSUMPTIONS.md for why this differs from a plain world-frame observation.
 
+Buoyancy energy model (``energy_model: buoyancy``, energy.py): the action has a SECOND
+entry in [-1, 1] mapped linearly onto the allowed glide-angle range [gamma_lo, gamma_hi];
+V (used to normalise currents) is the horizontal speed at the nominal glide, and
+E_scale = P(nominal glide) * T_scale. Extra observation entries, appended after [61]:
+    [62]    last glide setting (action units, -1..1; 0 at reset = mid-range)       (buoyancy only)
+    next    2*n*n coarse global current map (u, v world frame) / V on an n x n grid spanning
+            the domain (``env.global_map``; the same samples the 'coarse' planner plans on)
+The legacy observation (62 entries) is unchanged when both are off.
+
 Reward per step (each term logged in ``info['reward_terms']``):
     - w_time * dt / T_scale                    T_scale = d0 / V   (still-water straight time)
     - w_energy * e_step / E_scale              E_scale = e_hotel * T_scale
@@ -32,6 +41,7 @@ import gymnasium as gym
 import numpy as np
 
 from .dynamics import GliderState, step, step_energy
+from .energy import glide_model, is_buoyancy
 from .fields import Task, make_task
 from .utils import split_seeds
 
@@ -61,12 +71,25 @@ class GliderEnv(gym.Env):
         self.dt = g["dt_s"]
         self.max_steps = g["max_steps"]
         self.max_turn = np.deg2rad(g["max_turn_deg"])
+        self.buoy = is_buoyancy(cfg)
+        self.global_map = bool(e.get("global_map", False))
+        self.map_n = int(e.get("global_map_n", 11))
+        self.map_xy = np.linspace(0.0, self.size, self.map_n)
+        if self.buoy:
+            self.glide = glide_model(cfg)
+            self.V = self.glide.nom.v_h
+            self.p_nom = self.glide.nom.power
+        self.obs_dim = self.OBS_DIM + int(self.buoy) + (2 * self.map_n**2 if self.global_map else 0)
         half = e["patch_size"] // 2
         offs = np.arange(-half, half + 1) * e["patch_spacing_m"]
         self.patch_dx, self.patch_dy = [a.ravel() for a in np.meshgrid(offs, offs, indexing="xy")]
-        self.e_max = step_energy(self.max_turn, self.dt, cfg) * self.max_steps
-        self.action_space = gym.spaces.Box(-1.0, 1.0, (1,), np.float32)
-        self.observation_space = gym.spaces.Box(-10.0, 10.0, (self.OBS_DIM,), np.float32)
+        if self.buoy:
+            p_max = self.glide.speed_power(self.glide.gamma_hi)[1] + self.glide.e_turn_w * self.max_turn / np.pi
+            self.e_max = p_max * self.dt * self.max_steps
+        else:
+            self.e_max = step_energy(self.max_turn, self.dt, cfg) * self.max_steps
+        self.action_space = gym.spaces.Box(-1.0, 1.0, (2 if self.buoy else 1,), np.float32)
+        self.observation_space = gym.spaces.Box(-10.0, 10.0, (self.obs_dim,), np.float32)
         self.task: Task | None = None
         self.state: GliderState | None = None
 
@@ -102,6 +125,17 @@ class GliderEnv(gym.Env):
             [s.t / (self.max_steps * self.dt), s.energy / self.e_max], s.pos / self.size,
             [np.sin(b), np.cos(b)],
         ])
+        extra = []
+        if self.buoy:
+            extra.append([self.last_glide_action])
+        if self.global_map:
+            if self.task.field.time_varying or self._map_cache is None:
+                X, Y = np.meshgrid(self.map_xy, self.map_xy, indexing="ij")
+                u, v = self.task.field.velocity(X.ravel(), Y.ravel(), s.t)
+                self._map_cache = np.concatenate([u, v]) / self.V
+            extra.append(self._map_cache)
+        if extra:
+            obs = np.concatenate([obs, *extra])
         return np.clip(obs, -10, 10).astype(np.float32)
 
     def dist(self) -> float:
@@ -121,7 +155,10 @@ class GliderEnv(gym.Env):
                                  float(np.arctan2(to_goal[1], to_goal[0])))
         self.d0 = self.dist()
         self.t_scale = self.d0 / self.V
-        self.e_scale = self.cfg["energy"]["e_hotel_w"] * self.t_scale
+        self.e_scale = (self.p_nom if self.buoy else self.cfg["energy"]["e_hotel_w"]) * self.t_scale
+        self.last_glide_action = 0.0
+        self.glide_sum = 0.0
+        self._map_cache = None
         self.steps = 0
         self.path_len = 0.0
         self.term_sums = {k: 0.0 for k in ("time", "energy", "progress", "terminal")}
@@ -131,11 +168,17 @@ class GliderEnv(gym.Env):
 
     def step(self, action):
         r_cfg = self.cfg["env"]["reward"]
-        dh = float(np.clip(np.asarray(action, float).ravel()[0], -1, 1)) * self.max_turn
+        a = np.asarray(action, float).ravel()
+        dh = float(np.clip(a[0], -1, 1)) * self.max_turn
+        gamma = None
+        if self.buoy:
+            self.last_glide_action = float(np.clip(a[1], -1, 1))
+            gamma = self.glide.action_to_gamma(self.last_glide_action)
+            self.glide_sum += gamma
         d_prev = self.dist()
         prev_pos = self.state.pos
         e_before = self.state.energy
-        self.state = step(self.state, dh, self.task.field, self.cfg)
+        self.state = step(self.state, dh, self.task.field, self.cfg, gamma)
         self.steps += 1
         self.path_len += float(np.linalg.norm(self.state.pos - prev_pos))
         d_now = self.dist()
@@ -175,4 +218,5 @@ class GliderEnv(gym.Env):
             "reason": reason, "time_s": self.state.t, "energy_J": self.state.energy,
             "path_m": self.path_len, "d0_m": self.d0, "final_dist_m": self.dist(),
             "steps": self.steps, **{f"R_{k}": v for k, v in self.term_sums.items()},
+            **({"glide_mean_deg": float(np.rad2deg(self.glide_sum / max(self.steps, 1)))} if self.buoy else {}),
         }

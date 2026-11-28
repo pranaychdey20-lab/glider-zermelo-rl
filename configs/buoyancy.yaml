@@ -1,0 +1,13 @@
+# Track D: buoyancy-pump energy model study. Inherits configs/default.yaml and overrides
+# the keys below (deep merge). See docs/ASSUMPTIONS.md ("Buoyancy model") and EVAL_PROTOCOL.md.
+inherit: default.yaml
+energy_model: buoyancy
+env:
+  global_map: true          # RL sees the same coarse global current map the planner plans on
+planner:
+  field_info: coarse        # main comparison: planner and RL get the same information
+ppo:                        # 'stable' PPO (LR decay + target KL) + obs normalisation + val selection
+  lr_schedule: linear
+  target_kl: 0.02
+  normalize_obs: true
+  val_every: 200000

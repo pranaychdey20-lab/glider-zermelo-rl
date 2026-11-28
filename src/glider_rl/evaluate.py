@@ -5,7 +5,10 @@ Usage (one command per evaluation; raw per-episode rows go to CSV):
         --runs main_s0 main_s1 --condition main --out results/eval/test_main.csv
     python -m glider_rl.evaluate --summarize results/eval/test_main.csv --out results/summary.csv
 
-Methods: straight, planner_time, planner_energy, random, and RL runs given with --runs
+Methods: straight, compensated (local-current crab heading; buoyancy: + local glide choice),
+compensated_nom (same at the nominal glide), planner_time, planner_energy, their
+privileged-information variants planner_time_full / planner_energy_full (true field even
+when planner.field_info = coarse), random, and RL runs given with --runs
 (folders under results/runs/, each containing model.zip). Map sets come only from the
 config splits (train/val/test). Protocol: docs/EVAL_PROTOCOL.md.
 """
@@ -19,19 +22,30 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from .baselines import Policy, make_random_policy, run_episode, straight_line_policy
+import copy
+
+from .baselines import Policy, make_compensated_policy, make_random_policy, run_episode, straight_line_policy
 from .env import GliderEnv
 from .planner import PlannerPolicy
 from .utils import RESULTS_DIR, bootstrap_ci, load_config, set_by_path, split_seeds
 
-BASELINES = ("straight", "planner_time", "planner_energy", "random")
+BASELINES = ("straight", "compensated", "compensated_nom", "planner_time", "planner_energy",
+             "planner_time_full", "planner_energy_full", "random")
 
 
 def baseline_policy(method: str, cfg: dict[str, Any]) -> Policy:
     """Policy object for a non-learning method."""
     r = cfg["env"]["reward"]
+    if method.endswith("_full"):   # privileged variant: planner sees the true field
+        cfg = copy.deepcopy(cfg)
+        cfg["planner"]["field_info"] = "full"
+        method = method[: -len("_full")]
     if method == "straight":
         return straight_line_policy
+    if method == "compensated":
+        return make_compensated_policy(r["w_time"], r["w_energy"], True)
+    if method == "compensated_nom":
+        return make_compensated_policy(r["w_time"], r["w_energy"], False)
     if method == "planner_time":
         return PlannerPolicy(cfg, 1.0, 0.0)
     if method == "planner_energy":
@@ -41,14 +55,29 @@ def baseline_policy(method: str, cfg: dict[str, Any]) -> Policy:
     raise ValueError(method)
 
 
-def rl_policy(run_dir: Path) -> Policy:
-    """Deterministic policy from a saved PPO model (a run folder or a .zip file)."""
+def rl_policy(run_dir: Path, which: str = "auto") -> Policy:
+    """Deterministic policy from a saved PPO model (a run folder or a .zip file).
+
+    which: 'auto' -> the validation-selected checkpoint (val_model.zip) if the run has one,
+    else the final model; 'final' -> model.zip. Observation-normalisation statistics
+    (``*_vecnorm.npz``) saved with the model are applied when present.
+    """
     import torch
     from stable_baselines3 import PPO
 
     torch.set_num_threads(1)
     path = Path(run_dir)
-    model = PPO.load(path if path.suffix == ".zip" else path / "model.zip", device="cpu")
+    if path.suffix == ".zip":
+        zp = path
+    else:
+        zp = path / "val_model.zip" if which == "auto" and (path / "val_model.zip").exists() else path / "model.zip"
+    model = PPO.load(zp, device="cpu")
+    norm = zp.with_name(zp.stem + "_vecnorm.npz")
+    if norm.exists():
+        st = np.load(norm)
+        mean, var, clip, eps = st["mean"], st["var"], float(st["clip"]), float(st["eps"])
+        return lambda obs, env: model.predict(
+            np.clip((obs - mean) / np.sqrt(var + eps), -clip, clip).astype(np.float32), deterministic=True)[0]
     return lambda obs, env: model.predict(obs, deterministic=True)[0]
 
 
@@ -163,7 +192,7 @@ def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", default=None)
-    ap.add_argument("--split", default="val", choices=["train", "val", "test", "confirm"])
+    ap.add_argument("--split", default="val", choices=["train", "val", "test", "confirm", "fresh"])
     ap.add_argument("--kind", default=None, help="force field type, e.g. double_gyre")
     ap.add_argument("--methods", nargs="*", default=[], choices=BASELINES)
     ap.add_argument("--runs", nargs="*", default=[])

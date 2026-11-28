@@ -15,12 +15,26 @@ RESULTS_DIR = REPO_ROOT / "results"
 
 def load_config(path: str | Path | None = None, overrides: Iterable[str] = ()) -> dict[str, Any]:
     """Load a YAML config and apply ``a.b.c=value`` overrides (values parsed as YAML)."""
-    with open(path or DEFAULT_CONFIG, "r", encoding="utf-8") as fh:
+    path = Path(path or DEFAULT_CONFIG)
+    with open(path, "r", encoding="utf-8") as fh:
         cfg = yaml.safe_load(fh)
+    parent = cfg.pop("inherit", None)
+    if parent:   # e.g. configs/buoyancy.yaml: deep-merge onto its parent file
+        cfg = deep_merge(load_config(path.parent / parent), cfg)
     for item in overrides:
         key, value = item.split("=", 1)
         set_by_path(cfg, key, yaml.safe_load(value))
     return cfg
+
+
+def deep_merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
+    """Return ``base`` updated recursively with ``over`` (keys of ``over`` must exist in ``base``)."""
+    out = copy.deepcopy(base)
+    for k, v in over.items():
+        if k not in out:
+            raise KeyError(f"unknown config key {k}")
+        out[k] = deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out[k], dict) else v
+    return out
 
 
 def set_by_path(cfg: dict[str, Any], dotted: str, value: Any) -> None:

@@ -140,3 +140,18 @@ Stage 5: (1) it shows the RL advantage over straight-line disappears without cur
 Stage 6: (1) figures become reproducible without the model files (which are not in git) and without re-simulating. (2) choosing the prettiest test map would mislead viewers about typical behaviour and would touch the test set. (3) GIFs have at most 256 colours per frame; a smooth colour map uses them up and the method colours get quantised (orange turned red in an early version).
 
 Stage 7: (1) the planner has global knowledge of the currents; quantifying the gap between local-sensing RL and a full-knowledge planner (and showing RL clearly beats the naive heading) is itself the result. (2) it was designed after the test results were known, so its test numbers may be optimistic by selection; fresh maps give an unbiased check. (3) the assumed energy model (no buoyancy pump, energy ~ time) and the 2D, perfectly known, synthetic current fields (no forecast error, no vertical structure).
+
+---
+## Track D (buoyancy-pump energy model), 2026-11-28
+
+### D1. The buoyancy model
+**What was built.** `src/glider_rl/energy.py`: a glider does not have a propeller; it pumps oil to become slightly lighter or heavier than water (net buoyancy B) and its wings turn the sinking or rising into forward motion. In a steady glide three forces balance: net buoyancy (vertical), lift (perpendicular to the path) and drag (along the path). Leonard & Graver's eq. 39 turns that into: for a glide angle gamma, the angle of attack solves K_D a^2 - K_L tan(gamma) a + K_D0 = 0, and the speed follows from B = C_R(gamma) V^2. Energy per dive cycle = hotel power x cycle time + a fixed part + pump work (pressure x pumped volume / efficiency).
+**Key idea.** A steeper glide goes faster horizontally (up to about 35 deg) but goes down and up more often per km, and every cycle costs a pump stroke at 1000 m. So "fast" and "frugal" now pull in different directions; in the legacy model they did not.
+**Change this and watch.** `python -c "from glider_rl.utils import load_config; from glider_rl.energy import glide_model; m=glide_model(load_config('configs/buoyancy.yaml')); print(m.summary())"`, then change `buoyancy.hotel_w` to 2.0 in configs/buoyancy.yaml: the gap in energy per km between shallow and steep glides shrinks because time now costs more.
+**Explain it back.**
+1. Why does B not change the speed in our model, although physically more buoyancy means faster gliding?
+2. Why is the shallowest glide not always the most energy-efficient choice when the hotel load is large?
+3. What does reproducing L&G Table II in a test prove, and what does it not prove?
+
+### Answers (Track D)
+D1: (1) the drag scale k is calibrated so the speed at the reference glide is 0.26 m/s for whatever B we assume; B and k only appear as B/k in the speed, so B only matters through the pump energy. (2) shallow glides are slow, and the hotel load is paid per hour; with a big hotel load the time saved by a steeper glide can outweigh the extra pump strokes (Yang 2022 Fig. 4a: the optimal pitch rises with hotel load). (3) it proves the code implements L&G's equations correctly with their coefficients; it does not prove the coefficients describe an ocean glider (ROGUE is an 11 kg lab vehicle).
