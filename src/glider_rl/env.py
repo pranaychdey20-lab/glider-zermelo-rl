@@ -24,6 +24,15 @@ E_scale = P(nominal glide) * T_scale. Extra observation entries, appended after 
             the domain (``env.global_map``; the same samples the 'coarse' planner plans on)
 The legacy observation (62 entries) is unchanged when both are off.
 
+Observation variants (``env.obs_variant``, Track E, Gunnarson et al. 2021 observation study):
+    full          everything above (default; Track D main)
+    goal          flow-blind: goal-relative entries only = [0:4] distance/heading to goal,
+                  [56:58] elapsed time / energy, [60:62] goal bearing, [62] last glide
+    goal_current  goal + [4:6] local current at the glider (no patch, no position, no map)
+Track E options (defaults reproduce Track D exactly): ``env.reward.dense_scale`` multiplies
+the time, energy and progress terms (Gunnarson's x10 shaping scale; terminal terms unchanged);
+``buoyancy.glide_action_gain`` g maps the glide action as clip(g * a) before the linear map.
+
 Reward per step (each term logged in ``info['reward_terms']``):
     - w_time * dt / T_scale                    T_scale = d0 / V   (still-water straight time)
     - w_energy * e_step / E_scale              E_scale = e_hotel * T_scale
@@ -80,6 +89,19 @@ class GliderEnv(gym.Env):
             self.V = self.glide.nom.v_h
             self.p_nom = self.glide.nom.power
         self.obs_dim = self.OBS_DIM + int(self.buoy) + (2 * self.map_n**2 if self.global_map else 0)
+        variant = e.get("obs_variant", "full")
+        goal_idx = [0, 1, 2, 3, 56, 57, 60, 61] + ([62] if self.buoy else [])
+        if variant == "full":
+            self.obs_idx = None
+        elif variant == "goal":
+            self.obs_idx = np.array(goal_idx)
+        elif variant == "goal_current":
+            self.obs_idx = np.array(goal_idx[:4] + [4, 5] + goal_idx[4:])
+        else:
+            raise ValueError(f"unknown env.obs_variant {variant}")
+        if self.obs_idx is not None:
+            self.obs_dim = len(self.obs_idx)
+        self.glide_gain = float(cfg.get("buoyancy", {}).get("glide_action_gain", 1.0))
         half = e["patch_size"] // 2
         offs = np.arange(-half, half + 1) * e["patch_spacing_m"]
         self.patch_dx, self.patch_dy = [a.ravel() for a in np.meshgrid(offs, offs, indexing="xy")]
@@ -136,6 +158,8 @@ class GliderEnv(gym.Env):
             extra.append(self._map_cache)
         if extra:
             obs = np.concatenate([obs, *extra])
+        if self.obs_idx is not None:
+            obs = obs[self.obs_idx]
         return np.clip(obs, -10, 10).astype(np.float32)
 
     def dist(self) -> float:
@@ -158,6 +182,7 @@ class GliderEnv(gym.Env):
         self.e_scale = (self.p_nom if self.buoy else self.cfg["energy"]["e_hotel_w"]) * self.t_scale
         self.last_glide_action = 0.0
         self.glide_sum = 0.0
+        self.glide_sq = 0.0
         self._map_cache = None
         self.steps = 0
         self.path_len = 0.0
@@ -172,9 +197,10 @@ class GliderEnv(gym.Env):
         dh = float(np.clip(a[0], -1, 1)) * self.max_turn
         gamma = None
         if self.buoy:
-            self.last_glide_action = float(np.clip(a[1], -1, 1))
+            self.last_glide_action = float(np.clip(self.glide_gain * a[1], -1, 1))
             gamma = self.glide.action_to_gamma(self.last_glide_action)
             self.glide_sum += gamma
+            self.glide_sq += gamma * gamma
         d_prev = self.dist()
         prev_pos = self.state.pos
         e_before = self.state.energy
@@ -182,10 +208,11 @@ class GliderEnv(gym.Env):
         self.steps += 1
         self.path_len += float(np.linalg.norm(self.state.pos - prev_pos))
         d_now = self.dist()
+        ds = float(r_cfg.get("dense_scale", 1.0))
         terms = {
-            "time": -r_cfg["w_time"] * self.dt / self.t_scale,
-            "energy": -r_cfg["w_energy"] * (self.state.energy - e_before) / self.e_scale,
-            "progress": r_cfg["k_progress"] * (d_prev - d_now) / self.d0,
+            "time": -ds * r_cfg["w_time"] * self.dt / self.t_scale,
+            "energy": -ds * r_cfg["w_energy"] * (self.state.energy - e_before) / self.e_scale,
+            "progress": ds * r_cfg["k_progress"] * (d_prev - d_now) / self.d0,
             "terminal": 0.0,
         }
         x, y = self.state.x, self.state.y
@@ -218,5 +245,8 @@ class GliderEnv(gym.Env):
             "reason": reason, "time_s": self.state.t, "energy_J": self.state.energy,
             "path_m": self.path_len, "d0_m": self.d0, "final_dist_m": self.dist(),
             "steps": self.steps, **{f"R_{k}": v for k, v in self.term_sums.items()},
-            **({"glide_mean_deg": float(np.rad2deg(self.glide_sum / max(self.steps, 1)))} if self.buoy else {}),
+            **({"glide_mean_deg": float(np.rad2deg(self.glide_sum / max(self.steps, 1))),
+                "glide_std_deg": float(np.rad2deg(np.sqrt(max(self.glide_sq / max(self.steps, 1)
+                                                              - (self.glide_sum / max(self.steps, 1)) ** 2, 0.0))))}
+               if self.buoy else {}),
         }

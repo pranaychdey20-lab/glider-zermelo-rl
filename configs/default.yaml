@@ -41,6 +41,7 @@ buoyancy:                 # used only when energy_model: buoyancy. Sources: docs
   pump_fraction: 0.7       # ASSUMED share of the non-hotel cycle energy spent by the pump (0.5-0.9)
   e_turn_w: 0.0            # ASSUMED: heading changes free (no turning-cost source read)
   planner_glide_levels: 5  # discrete glide angles the planner (and the compensated baseline) choose from
+  glide_action_gain: 1.0   # Track E: glide = linear map of clip(gain * action); 1 = Track D
 
 fields:
   train_mix: {eddies: 0.7, jet: 0.3}   # field type probabilities for train/val/test maps
@@ -74,6 +75,7 @@ env:
   observe_current: true    # ablation switch: false -> current entries zeroed
   fixed_map_seed: null     # ablation: train on a single map
   global_map: false        # add a coarse world-frame current map of the whole domain to the observation
+  obs_variant: full        # full | goal (flow-blind) | goal_current (Track E observation study)
   global_map_n: 11         # n x n samples (5 km spacing on 50 km), same grid the 'coarse' planner uses
   reward:
     w_time: 1.0
@@ -82,6 +84,7 @@ env:
     goal_bonus: 5.0
     fail_penalty: 5.0      # leaving domain
     timeout_penalty: 5.0
+    dense_scale: 1.0       # Track E: multiplies time, energy, progress terms (Gunnarson x10 test)
 
 splits:                    # fixed BEFORE looking at any results
   train: [0, 9999]
@@ -89,6 +92,7 @@ splits:                    # fixed BEFORE looking at any results
   test: [100000, 100199]
   confirm: [200000, 200199]   # used once, for the exploratory `stable` variant (EVAL_PROTOCOL.md)
   fresh: [400000, 400199]     # Track D buoyancy study: final test split, evaluated once per final model
+  fresh2: [500000, 500199]    # Track E: final test split, evaluated once per final model
 
 planner:
   grid_spacing_m: 1000.0

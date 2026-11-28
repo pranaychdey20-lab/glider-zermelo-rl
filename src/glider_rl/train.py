@@ -156,7 +156,8 @@ def train(cfg: dict[str, Any], seed: int, run: str, timesteps: int) -> Path:
                 learning_rate=learning_rate(p), target_kl=p["target_kl"],
                 gamma=p["gamma"], gae_lambda=p["gae_lambda"],
                 clip_range=p["clip_range"], ent_coef=p["ent_coef"],
-                policy_kwargs={"net_arch": list(p["net_arch"]), "log_std_init": p["log_std_init"]})
+                policy_kwargs={"net_arch": (dict(p["net_arch"]) if isinstance(p["net_arch"], dict)
+                                           else list(p["net_arch"])), "log_std_init": p["log_std_init"]})
     model.set_logger(configure(str(out), ["csv", "tensorboard"]))
     t0 = time.time()
     callbacks: list[BaseCallback] = [EpisodeLogger(out / "episodes.csv")]

@@ -63,3 +63,26 @@ Config: `configs/buoyancy.yaml` (energy_model buoyancy; model and parameter sour
 3. *Pareto comparison.* Time-vs-energy figure (mean over common maps) for RL, planner_energy, compensated (each at the 5 weights) and straight; planner_energy_full shown as a labelled privileged reference.
 4. *Held-out double gyre:* all baselines and the 5 main RL seeds, same summary; no decision rule (descriptive).
 Whatever the outcome, it is reported. Any deviation from this entry will be dated in docs/ASSUMPTIONS.md.
+
+## Track E: observation study (Gunnarson 2021) and glide-focused PPO tuning (Mecanna 2025) (pre-registered 2026-11-28 23:10 UTC, before any Track E run was trained or evaluated)
+Config: `configs/buoyancy.yaml` (energy_model buoyancy), main weight w_time = w_energy = 1, PPO "stable" + VecNormalize + validation checkpoint selection, 2M steps per run (same budget as Track D). Nothing below has been trained yet; seeds 500000-500199 have never been used.
+
+**Splits.** train 0-9999; validation 10000-10099 (checkpoint selection AND configuration selection; nothing else); TEST = `fresh2` 500000-500199 (200 maps, same eddy/jet mixture), evaluated ONCE per final model. Seeds 100000-100199, 200000-200199 and 400000-400199 are not used for anything in Track E.
+
+**1. Observation study (Gunnarson's central experiment), `env.obs_variant`, 3 training seeds (0-2) each.**
+- (a) `goal` = flow-blind: distance and heading relative to the goal, goal bearing, elapsed time, energy used, last glide setting (9 entries). No current, no patch, no absolute position, no global map.
+- (b) `goal_current` = (a) + local current at the glider (11 entries).
+- (c) `full` = Track D main observation: (b) + 5x5 current patch + absolute position + 11x11 coarse global current map (305 entries).
+Note: (c) adds three things to (b), not one; the study measures "flow-blind vs local current vs everything we have", as in Gunnarson (relative position / + local velocity), not a one-factor ablation of the patch.
+
+**2. Tuning for the glide problem (Mecanna-style), selected on validation ONLY.** Six configurations, fixed now, each 3 seeds (0-2), all with the `full` observation; reference = (c):
+`clip01` clip_range 0.1; `ent` ent_coef 0.005; `std` log_std_init -1 (initial std 0.37); `mecanna` clip 0.1 + separate actor 2x40 / critic 2x100; `shape10` time, energy and progress reward terms x10 (Gunnarson's shaping scale; the objective's time/energy ratio is unchanged); `gain3` glide action re-scaled: glide = linear map of clip(3a). Every configuration is logged and reported, including those that do nothing.
+- Selection metric (fixed now): mean over the 3 seeds of the validation return of each run's selected checkpoint (the same quantity the checkpoint selector maximises, from `val_log.csv`). Reported alongside (not used for selection): validation success, and from a full validation evaluation of each selected checkpoint the mean glide angle, its spread across maps and within episodes, time, energy and J.
+- The highest-scoring configuration among the 6 and the reference is the "best configuration". It gets seeds 3 and 4 (5 in total). If the reference wins, "best" = reference and that is reported as "no tuning change helped".
+
+**3. Final evaluation on `fresh2` (once).** Baselines straight, compensated, compensated_nom, planner_time, planner_energy (coarse map, same information as RL), random (sanity); RL: obs variants (a), (b), (c) with 3 seeds each and the best configuration with 5 seeds. Deterministic actions, `val_model.zip`.
+- Metrics and aggregation as in the Track D entry (success; time/energy on strictly paired maps; J = weighted time + energy; mean +/- std over seeds; 2000-resample map bootstrap). Added: mean glide angle per method, its std across maps and the mean within-episode std.
+- Decision rules as in Track D, question 1, for best-RL vs planner_energy, straight and compensated.
+- Observation study comparisons (b vs a, c vs b, c vs a): paired per-map success difference CI and paired J ratio CI on maps both solve; "X better than Y" only if the success CI is entirely above 0, or the J-ratio CI entirely below 1 with success CI not entirely below 0.
+- Hypotheses from Track D tested here: H1 weak glide signal (tested by `shape10`), H2 action scaling (`gain3`, `std`), H3 untuned PPO (`clip01`, `ent`, `mecanna`). A hypothesis is "supported" only if its configuration moves the validation glide away from the 23 deg midpoint (mean glide outside 22.0-24.0 deg) AND improves the validation selection metric over the reference by more than the reference's seed std; otherwise "not supported by this test".
+Whatever the outcome, it is reported. Deviations will be dated in docs/ASSUMPTIONS.md.

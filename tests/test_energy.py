@@ -163,3 +163,26 @@ def test_legacy_numbers_unchanged():
     obs, _ = env.reset(seed=5, options={"map_seed": 10003})
     assert obs.shape == (62,) and float(obs.sum()) == pytest.approx(14.76498794555664, rel=1e-6)
     assert env.action_space.shape == (1,)
+
+
+# ---------------------------------------------------------------- Track E options
+def test_obs_variants_select_the_documented_entries():
+    full = GliderEnv(BUOY)
+    o_full, _ = full.reset(seed=1, options={"map_seed": 10003})
+    for variant, idx in (("goal", [0, 1, 2, 3, 56, 57, 60, 61, 62]),
+                         ("goal_current", [0, 1, 2, 3, 4, 5, 56, 57, 60, 61, 62])):
+        env = GliderEnv(with_overrides(BUOY, env__obs_variant=variant))
+        o, _ = env.reset(seed=1, options={"map_seed": 10003})
+        assert o.shape == (len(idx),) == env.observation_space.shape
+        np.testing.assert_array_equal(o, o_full[idx])
+
+
+def test_dense_scale_and_glide_gain():
+    base = GliderEnv(BUOY)
+    sc = GliderEnv(with_overrides(BUOY, env__reward__dense_scale=10.0, buoyancy__glide_action_gain=3.0))
+    for e in (base, sc):
+        e.reset(seed=0, options={"map_seed": 10001})
+    _, _, _, _, i0 = base.step(np.array([0.0, 0.9]))      # 0.9 -> near the steep end
+    _, _, _, _, i1 = sc.step(np.array([0.0, 0.3]))        # 3 * 0.3 = 0.9 -> same glide
+    for k in ("time", "energy", "progress"):
+        assert i1["reward_terms"][k] == pytest.approx(10 * i0["reward_terms"][k])

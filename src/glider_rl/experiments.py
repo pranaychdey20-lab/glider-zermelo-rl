@@ -70,7 +70,28 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
         wt, we = pareto_weights(r)
         runs += [Run(f"b_pareto_r{r:g}_s{s}", s, [f"env.reward.w_time={wt}", f"env.reward.w_energy={we}"],
                      "b_pareto", config=bc) for s in range(n_seeds)]
+    # Track E (docs/EVAL_PROTOCOL.md, Track E entry): observation study (Gunnarson 2021) and a
+    # small, fixed set of PPO / action changes aimed at the glide control (Mecanna 2025),
+    # all on the buoyancy model at the main weight, 2M steps, selected on validation maps only.
+    for v, tag in (("goal", "a_goal"), ("goal_current", "b_goalcur"), ("full", "c_full")):
+        runs += [Run(f"e_obs_{tag}_s{s}", s, [f"env.obs_variant={v}"], "e_obs", config=bc) for s in range(n_seeds)]
+    for name, ov in E_TUNE.items():
+        runs += [Run(f"e_tune_{name}_s{s}", s, ov, "e_tune", config=bc) for s in range(n_seeds)]
+    for name, ov in E_TUNE.items():   # extra seeds 3-4 (only the selected configuration is launched)
+        runs += [Run(f"e_tune_{name}_s{s}", s, ov, f"e_best_{name}", config=bc) for s in (3, 4)]
     return runs
+
+
+# Track E tuning configurations, fixed before any of them was trained (EVAL_PROTOCOL.md).
+# Reference = e_obs_c_full (Track D settings). Each changes ONE thing except 'mecanna'.
+E_TUNE: dict[str, list[str]] = {
+    "clip01": ["ppo.clip_range=0.1"],                                   # Mecanna: clip 0.1
+    "ent": ["ppo.ent_coef=0.005"],                                      # small positive entropy bonus
+    "std": ["ppo.log_std_init=-1.0"],                                   # initial action std 0.37 (was 1.0)
+    "mecanna": ["ppo.clip_range=0.1", "ppo.net_arch={pi: [40, 40], vf: [100, 100]}"],  # separate small actor / critic
+    "shape10": ["env.reward.dense_scale=10.0"],                         # Gunnarson: dense terms x10
+    "gain3": ["buoyancy.glide_action_gain=3.0"],                        # glide action re-scaled (x3, clipped)
+}
 
 
 def launch(runs: list[Run], parallel: int, timesteps: int | None) -> None:
@@ -102,7 +123,8 @@ def launch(runs: list[Run], parallel: int, timesteps: int | None) -> None:
 def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto"])
+    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto", "e_obs", "e_tune",
+                             *[f"e_best_{k}" for k in E_TUNE]])
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--timesteps", type=int, default=None, help="override ppo.total_timesteps")
     ap.add_argument("--list", action="store_true")
