@@ -28,13 +28,16 @@ from glider_rl.utils import bootstrap_ci  # noqa: E402
 RES, EVAL, RUNS = ROOT / "results", ROOT / "results" / "eval", ROOT / "results" / "runs"
 BCFG = str(ROOT / "configs" / "buoyancy.yaml")
 OBS = {"obs_a_goal": "e_obs_a_goal", "obs_b_goalcur": "e_obs_b_goalcur", "obs_c_full": "e_obs_c_full"}
-CONFIGS = {**OBS, **{f"tune_{k}": f"e_tune_{k}" for k in E_TUNE}}
+CONFIGS = {**OBS, **{f"tune_{k}": f"e_tune_{k}" for k in E_TUNE},
+           "diag_split": "e_diag_split", "diag_discrete": "e_diag_discrete",
+           "diag_split_r0": "e_diag_split_r0", "diag_split_r4": "e_diag_split_r4",
+           "diag_discrete_r0": "e_diag_discrete_r0", "diag_discrete_r4": "e_diag_discrete_r4"}
 BASE = ("straight", "compensated", "compensated_nom", "planner_time", "planner_energy")
 N_BOOT = 2000
 
 
 def runs_of(prefix: str, seeds=range(5)) -> list[str]:
-    return [f"{prefix}_s{s}" for s in seeds if (RUNS / f"{prefix}_s{s}" / "val_model.zip").exists()]
+    return [f"{prefix}_s{s}" for s in seeds if (RUNS / f"{prefix}_s{s}" / "model.zip").exists()]
 
 
 def ev(split: str, out: Path, *args: str) -> list[str]:
@@ -95,7 +98,7 @@ def cmd_tune() -> None:
         logs = [pd.read_csv(RUNS / f"{prefix}_s{s}" / "val_log.csv") for s in sorted(d.train_seed.unique())]
         sel = [l.loc[l.selected.astype(str) == "True"].iloc[-1] for l in logs]
         rows.append({"config": label, "overrides": " ".join(E_TUNE.get(label[5:], [])) if label.startswith("tune_") else
-                     f"env.obs_variant={prefix.split('_', 3)[-1]}", "n_seeds": len(per_seed_ret),
+                     prefix, "n_seeds": len(per_seed_ret),
                      "val_return_mean": per_seed_ret.mean(), "val_return_std": per_seed_ret.std(ddof=1),
                      "val_success_mean": d.groupby("train_seed").success.mean().mean(),
                      "val_success_std": d.groupby("train_seed").success.mean().std(ddof=1),
