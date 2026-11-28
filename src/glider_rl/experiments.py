@@ -87,6 +87,11 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
             wt, we = pareto_weights(r)
             runs.append(Run(f"e_diag_{mode}_r{r:g}_s0", 0, [f"env.action_mode={mode}", f"env.reward.w_time={wt}",
                                                             f"env.reward.w_energy={we}"], "e_diag_w", config=bc))
+    # Track G trial (EVAL_PROTOCOL.md, Track G entry; branch zhang-lass only): look-ahead
+    # observation (Zhang et al. 2025 LASS idea). base = Track D main config retrained here.
+    for s in range(n_seeds):
+        for tag, mode in (("base", "none"), ("true", "true_field"), ("pred", "pred")):
+            runs.append(Run(f"g_{tag}_s{s}", s, [f"env.lookahead.mode={mode}"], "g_zhang", config=bc))
     return runs
 
 
@@ -131,7 +136,7 @@ def launch(runs: list[Run], parallel: int, timesteps: int | None) -> None:
 def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto", "e_obs", "e_tune", "e_diag", "e_diag_w",
+    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto", "e_obs", "e_tune", "e_diag", "e_diag_w", "g_zhang",
                              *[f"e_best_{k}" for k in E_TUNE]])
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--timesteps", type=int, default=None, help="override ppo.total_timesteps")

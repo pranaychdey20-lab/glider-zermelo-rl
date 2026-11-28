@@ -38,6 +38,12 @@ Glide-control diagnostics (``env.action_mode``, buoyancy only; default ``continu
     discrete  MultiDiscrete([13, 5]): heading change in 13 levels (-30..30 deg, 5 deg apart)
               and the glide as one of the planner's 5 levels
 
+Look-ahead (``env.lookahead.mode``, Track G trial, idea of Zhang et al. 2025 "LASS"; see
+lookahead.py): ``none`` (default, unchanged) | ``true_field`` (PRIVILEGED rollouts on the true,
+time-evolving field) | ``pred`` (rollouts on the coarse map + local-reading residual, no
+extra information). Appended LAST, after any obs_variant selection:
+    6 * n_headings * len(horizons_h) entries.
+
 Reward per step (each term logged in ``info['reward_terms']``):
     - w_time * dt / T_scale                    T_scale = d0 / V   (still-water straight time)
     - w_energy * e_step / E_scale              E_scale = e_hotel * T_scale
@@ -57,6 +63,7 @@ import numpy as np
 from .dynamics import GliderState, step, step_energy
 from .energy import glide_model, is_buoyancy
 from .fields import Task, make_task
+from .lookahead import LookAhead, lookahead_dim
 from .utils import split_seeds
 
 
@@ -106,6 +113,9 @@ class GliderEnv(gym.Env):
             raise ValueError(f"unknown env.obs_variant {variant}")
         if self.obs_idx is not None:
             self.obs_dim = len(self.obs_idx)
+        self.lookahead = LookAhead(cfg) if lookahead_dim(cfg) else None
+        if self.lookahead is not None:
+            self.obs_dim += self.lookahead.dim
         self.glide_gain = float(cfg.get("buoyancy", {}).get("glide_action_gain", 1.0))
         half = e["patch_size"] // 2
         offs = np.arange(-half, half + 1) * e["patch_spacing_m"]
@@ -147,6 +157,7 @@ class GliderEnv(gym.Env):
         if std > 0:
             u = u + self.np_random.normal(0.0, std, u.shape)
             v = v + self.np_random.normal(0.0, std, v.shape)
+        self._local_uv = np.array([float(u[0]), float(v[0])])    # world-frame local reading
         cur = np.stack([c * u + sn * v, -sn * u + c * v], axis=1)   # (along, across)
         if not self.cfg["env"]["observe_current"]:
             cur = np.zeros_like(cur)
@@ -166,16 +177,28 @@ class GliderEnv(gym.Env):
         if self.buoy:
             extra.append([self.last_glide_action])
         if self.global_map:
-            if self.task.field.time_varying or self._map_cache is None:
-                X, Y = np.meshgrid(self.map_xy, self.map_xy, indexing="ij")
-                u, v = self.task.field.velocity(X.ravel(), Y.ravel(), s.t)
-                self._map_cache = np.concatenate([u, v]) / self.V
-            extra.append(self._map_cache)
+            gu, gv = self.coarse_grid()
+            extra.append(np.concatenate([gu.ravel(), gv.ravel()]) / self.V)
         if extra:
             obs = np.concatenate([obs, *extra])
         if self.obs_idx is not None:
             obs = obs[self.obs_idx]
+        if self.lookahead is not None:
+            obs = np.concatenate([obs, self.lookahead.features(self)])
         return np.clip(obs, -10, 10).astype(np.float32)
+
+    def coarse_grid(self) -> tuple[np.ndarray, np.ndarray]:
+        """Coarse n x n current map [m/s] at the current time (index [i, j] = (x_i, y_j))."""
+        if self._map_cache is None or (self.task.field.time_varying and self._map_t != self.state.t):
+            X, Y = np.meshgrid(self.map_xy, self.map_xy, indexing="ij")
+            u, v = self.task.field.velocity(X.ravel(), Y.ravel(), self.state.t)
+            self._map_cache = (np.asarray(u, float).reshape(X.shape), np.asarray(v, float).reshape(X.shape))
+            self._map_t = self.state.t
+        return self._map_cache
+
+    def local_reading(self) -> np.ndarray:
+        """Last observed (possibly noisy) world-frame current at the glider [m/s]."""
+        return self._local_uv
 
     def dist(self) -> float:
         """Distance from glider to goal [m]."""

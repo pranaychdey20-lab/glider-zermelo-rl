@@ -77,7 +77,13 @@ env:
   global_map: false        # add a coarse world-frame current map of the whole domain to the observation
   obs_variant: full        # full | goal (flow-blind) | goal_current (Track E observation study)
   action_mode: continuous  # continuous | split (RL glide only, heading = compensated rule) | discrete (13 x 5 levels)
-  global_map_n: 11         # n x n samples (5 km spacing on 50 km), same grid the 'coarse' planner uses
+  global_map_n: 11
+  lookahead:               # Track G trial (Zhang 2025 LASS idea, src/glider_rl/lookahead.py); mode none = off
+    mode: none             # none | true_field (PRIVILEGED: true future field) | pred (coarse map + local residual)
+    n_headings: 8          # fan of fixed headings in the goal frame (0 = towards the goal)
+    horizons_h: [3.0, 9.0] # look-ahead horizons [h]
+    substep_s: 5400.0      # RK2 sub-step of the rollout [s]
+    residual_length_m: 5000.0   # pred: decay length of the local-reading residual         # n x n samples (5 km spacing on 50 km), same grid the 'coarse' planner uses
   reward:
     w_time: 1.0
     w_energy: 1.0
@@ -94,6 +100,7 @@ splits:                    # fixed BEFORE looking at any results
   confirm: [200000, 200199]   # used once, for the exploratory `stable` variant (EVAL_PROTOCOL.md)
   fresh: [400000, 400199]     # Track D buoyancy study: final test split, evaluated once per final model
   fresh2: [500000, 500199]    # Track E: final test split, evaluated once per final model
+  fresh3: [600000, 600199]    # Track G (zhang-lass branch, look-ahead trial): final test split, evaluated once
 
 planner:
   grid_spacing_m: 1000.0

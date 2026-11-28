@@ -93,3 +93,24 @@ Requested by the student through the orchestrating session (scope extension, pri
 - **"Glide learned" criterion** (for each diagnostic, and for the continuous Track D policy using its existing Track D validation logs is NOT possible because models are missing, so only (a) and (b) are tested): on validation maps 10000-10099, (i) |mean glide(ratio 0) - mean glide(ratio 4)| >= 3 deg (seed 0 at each weight) AND (ii) at the main weight the seed-averaged paired J ratio vs `compensated` on maps both solve is <= 1 (point estimate; 3 seeds).
 - **Hayes et al. 2022** (preference-conditioned multi-objective PPO): run ONLY if at least one diagnostic meets the criterion, and only if compute time remains; otherwise it is reported as "not applied, because glide control was not learned (or no time)".
 - Diagnostics are evaluated on fresh2 500000-500199 once, alongside the others, as descriptive results (3 seeds, main weight); the same paired comparisons vs baselines are reported.
+
+## Track G: look-ahead observation trial (Zhang et al. 2025 "LASS" idea; branch `zhang-lass` only) (pre-registered 2026-11-28 23:50 UTC, before any Track G run was evaluated; training started 23:37 UTC, nothing evaluated on any split yet; seeds 600000-600199 never used by anyone)
+Temporary, removable trial. Source of the idea: README and source files (env_obs_strategy.py, my_environment.py, field_predict_double_gyre.py) of github.com/piao233/FieldNav-LASS (no licence file -> no code copied; re-implemented in `src/glider_rl/lookahead.py`). The paper itself (Ocean Engineering 327:120937) was NOT read.
+Config: `configs/buoyancy.yaml` (Track D main: buoyancy energy model, w_time = w_energy = 1, coarse 11 x 11 map in the observation, PPO "stable" + VecNormalize + validation checkpoint selection, 2M steps).
+
+**Variants (3 training seeds each, 0-2; runs `g_<variant>_s<seed>`).**
+- `base`: Track D main observation (305 entries), retrained on this branch because Track D's model files are not available, so that the comparison is paired (same seeds, same code).
+- `true`: base + 96 look-ahead entries from rollouts on the TRUE field, including its future time evolution (8 goal-frame headings x horizons 3 h and 9 h x 6 numbers). **PRIVILEGED**: neither the coarse-map planner nor base RL has this information; any gain of `true` over the planner is NOT a same-information comparison.
+- `pred`: base + the same 96 entries from rollouts on a PREDICTED field = the coarse map at the current time (frozen = persistence in time) + the residual of the latest local current reading (measured - coarse) decaying as exp(-r / 5 km). Uses only information already in the base observation, so `pred` vs planner_energy IS a same-information comparison.
+- All look-ahead settings are fixed now (configs/default.yaml `env.lookahead`); no tuning of them.
+
+**Selection.** Checkpoint selection on validation maps 10000-10099 only (mean validation return, as Track D). No variant selection: all three variants are reported.
+
+**Final evaluation, ONCE, on FRESH split `fresh3` = seeds 600000-600199** (200 maps, eddy/jet mixture): `straight`, `compensated`, `compensated_nom`, `planner_time`, `planner_energy` (coarse map, same weights), `random` (sanity), and the labelled privileged reference `planner_energy_full`; RL: 3 seeds x 3 variants, deterministic, `val_model.zip`. Metrics and aggregation as Track D (success, J = weighted time + energy, paired per-map comparisons, 2000-resample map bootstrap; `run_all.b_paired`).
+
+**Criteria (fixed now).**
+- *"Great improvement"* of variant X over `base`: (i) seed-averaged success of X minus base >= +10 percentage points AND the 95% paired map-bootstrap CI of the per-map success difference lies entirely above 0; AND (ii) J not worse: the 95% CI of the paired J ratio X / base (maps both solve) is not entirely above 1. (Interpretation of "J not worse than base": not significantly worse.)
+- *"Beats planner"*: the 95% CI of the paired J ratio X / planner_energy lies entirely below 1 AND success is not lower (CI of the per-map success difference X - planner_energy is not entirely below 0) - the Track D rule.
+- Both are evaluated for `true` (labelled privileged) and `pred`. Base vs planner_energy is reported with the Track D rule as a check against Track D's result.
+- Descriptive extra (no decision rule): mean glide angle per variant.
+Hard stop 2026-11-29 05:30 UTC: if training is not finished by 04:45 UTC, the seeds that are finished are evaluated and the cut is stated. Whatever the outcome, it is reported; if the criterion is not met it is said plainly.
