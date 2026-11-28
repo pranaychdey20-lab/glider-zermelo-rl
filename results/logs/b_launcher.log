@@ -1,0 +1,34 @@
+20:53:58 start b_main_s0
+20:53:58 start b_main_s1
+20:53:58 start b_main_s2
+20:53:58 start b_main_s3
+21:10:53 end b_main_s2 rc 0
+21:10:53 start b_main_s4
+21:11:03 end b_main_s3 rc 0
+21:11:03 start b_pareto_r0_s0
+21:11:08 end b_main_s0 rc 0
+21:11:08 start b_pareto_r0_s1
+21:11:13 end b_main_s1 rc 0
+21:11:13 start b_pareto_r0_s2
+21:27:23 end b_pareto_r0_s0 rc 0
+21:27:23 start b_pareto_r0.25_s0
+21:27:28 end b_main_s4 rc 0
+21:27:28 start b_pareto_r0.25_s1
+21:27:38 end b_pareto_r0_s1 rc 0
+21:27:38 start b_pareto_r0.25_s2
+21:27:48 end b_pareto_r0_s2 rc 0
+21:27:48 start b_pareto_r4_s0
+21:43:48 end b_pareto_r0.25_s1 rc 0
+21:43:48 start b_pareto_r4_s1
+21:44:03 end b_pareto_r0.25_s0 rc 0
+21:44:03 start b_pareto_r4_s2
+21:44:08 end b_pareto_r4_s0 rc 0
+21:44:08 start b_pareto_r16_s0
+21:44:18 end b_pareto_r0.25_s2 rc 0
+21:44:18 start b_pareto_r16_s1
+22:00:43 end b_pareto_r4_s1 rc 0
+22:00:43 start b_pareto_r16_s2
+22:00:58 end b_pareto_r4_s2 rc 0
+22:01:13 end b_pareto_r16_s1 rc 0
+22:01:18 end b_pareto_r16_s0 rc 0
+22:17:33 end b_pareto_r16_s2 rc 0
