@@ -153,5 +153,26 @@ Stage 7: (1) the planner has global knowledge of the currents; quantifying the g
 2. Why is the shallowest glide not always the most energy-efficient choice when the hotel load is large?
 3. What does reproducing L&G Table II in a test prove, and what does it not prove?
 
+### D2. Fairness: same choices, same information
+**What was built.** The planner chooses a glide angle per graph edge from 5 levels with the same energy model and weights as RL; it plans on the same 11 x 11 coarse current map that is now part of the RL observation (`fields.CoarseSnapshot`); its path follower and the new `compensated` baseline use only the local current, which RL also sees. The old full-knowledge planner is kept as a labelled "privileged" experiment.
+**Key idea.** A comparison only says something about the *method* if the competitors get the same information and the same control options. In Track A the planner saw the whole 1 km field while RL saw an 8 km patch, so "planner wins" partly measured information, not skill.
+**Change this and watch.** `python -m glider_rl.evaluate --config configs/buoyancy.yaml --split val --methods planner_energy planner_energy_full --max-maps 30 --out /tmp/x.csv`: the gap between coarse and true-field planning is the value of fine-scale information.
+**Explain it back.**
+1. Why is choosing the glide per edge by a simple minimum exact here, while turning cost needed (cell, direction) nodes?
+2. What information does RL still have that the coarse planner lacks, and vice versa?
+3. Why is the `compensated` baseline the fair "local" counterpart to RL?
+
+### D3. Sanity check against published figures
+**What was built.** `scripts/buoyancy_sanity.py` compares model numbers with figures from the papers and labels each comparison as a code check, a calibration target (equal by construction), a fitted quantity, or an independent check; it also varies the assumed parameters.
+**Key idea.** Matching a number you calibrated to is not evidence. Only the Petrel-L cycle (a different glider) is an independent check here, and it agrees within about 4-9%.
+**Change this and watch.** Set `buoyancy.hotel_w: 3.5` and rerun the script: the energy-per-km advantage of shallow glides disappears, so the trade-off depends on a low hotel load.
+**Explain it back.**
+1. Which of the sanity-check rows could not have failed, and why?
+2. Why does a higher hotel load favour steeper (faster) glides?
+3. What would you need to turn "range per energy" into a mission range in km?
+
 ### Answers (Track D)
 D1: (1) the drag scale k is calibrated so the speed at the reference glide is 0.26 m/s for whatever B we assume; B and k only appear as B/k in the speed, so B only matters through the pump energy. (2) shallow glides are slow, and the hotel load is paid per hour; with a big hotel load the time saved by a steeper glide can outweigh the extra pump strokes (Yang 2022 Fig. 4a: the optimal pitch rises with hotel load). (3) it proves the code implements L&G's equations correctly with their coefficients; it does not prove the coefficients describe an ocean glider (ROGUE is an 11 kg lab vehicle).
+
+D2: (1) without turning cost an edge's cost depends only on that edge, so the cheapest glide per edge gives the cheapest path; with turning cost the cost depended on the previous edge's heading, which needs the direction in the node. (2) RL sees a finer 5 x 5 local patch (2 km spacing) every step and the coarse map updated in time; the planner computes a global optimum on the coarse map with a search RL has to approximate. (3) it uses exactly the local current RL can observe and the same glide choices, so beating it shows RL learned more than local current compensation.
+D3: (1) the Spray speed and range rows (calibrated / geometric) and the Fig. 10a rows (E0 fitted to them); only how close they are to the fitted line could differ. (2) the hotel load is paid per hour; a faster glide spends fewer hours per km, which offsets the extra pump strokes. (3) the usable battery energy (Yang eq. 12: battery mass x energy density x discharge efficiency), which none of the papers we read gives for a specific glider.
