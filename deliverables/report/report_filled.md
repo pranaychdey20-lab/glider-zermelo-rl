@@ -200,7 +200,7 @@ Gunnarson et al. [3] found that a swimmer that senses only its position relative
 
 ## Implementation
 
-The code is a Python package (`src/glider_rl`): `fields.py` (stream-function maps), `dynamics.py` (RK2 kinematics), `energy.py` (buoyancy model), `env.py` (Gymnasium environment), `baselines.py` and `planner.py`, `train.py` and `experiments.py` (PPO), `evaluate.py` (paired summaries, bootstrap CIs), `plots.py` and `animate.py`. The repository has 63 unit tests (`pytest -q`) and a configuration file `configs/default.yaml` holding every number; `configs/buoyancy.yaml` switches the energy model. A single command, `python run_all.py`, regenerates every table, figure and animation from the saved raw results, without a model.
+The code is a Python package (`src/glider_rl`): `fields.py` (stream-function maps), `dynamics.py` (RK2 kinematics), `energy.py` (buoyancy model), `env.py` (Gymnasium environment), `baselines.py` and `planner.py`, `train.py` and `experiments.py` (PPO), `evaluate.py` (paired summaries, bootstrap CIs), `plots.py` and `animate.py`. The repository has 64 unit tests (`pytest -q`) and a configuration file `configs/default.yaml` holding every number; `configs/buoyancy.yaml` switches the energy model. A single command, `python run_all.py`, regenerates every table, figure and animation from the saved raw results, without a model.
 
 ## Evaluation protocol
 
@@ -381,7 +381,7 @@ Videos cannot play inside a Word document, so Figure 9 shows still frames from t
 
 ## Discussion
 
-* **What is solid.** The simulator, the planner and the evaluation pipeline are tested (63 tests pass) and reproducible. A glide-angle trade-off exists in the buoyancy model and is exploited by the planner and by the local heuristic.
+* **What is solid.** The simulator, the planner and the evaluation pipeline are tested (64 tests pass) and reproducible. A glide-angle trade-off exists in the buoyancy model and is exploited by the planner and by the local heuristic.
 * **What the results say about RL.** With the same information as the planner, PPO as trained here does not beat the classical planner, in either energy model. This is consistent with the original swimmer study [3], where RL with velocity sensing was 15 to 23% slower than a full-knowledge optimal-control solution on three example pairs, but the setups differ and the numbers are not directly comparable.
 * **What is not shown.** That RL cannot learn the glide control. The diagnosis lists likely causes that were not tested separately; Track E is the first attempt.
 * **Why the null result is still useful.** It shows that giving the learner a global map and a richer action did not close the gap, that a strong local heuristic is a necessary baseline (RL's advantage over straight-line shrinks to nothing on the weighted objective against it), and that checkpoint selection on validation maps was not enough to rescue learning.
