@@ -43,3 +43,11 @@ Method: rendered the .pptx and the report PDF with LibreOffice, converted to ima
 - Slides: 50 slides (46 main + 4 appendix) grouped by the report's seven sections, each with a section tag; equations written on the slides with symbols explained; one slide per paper plus "not applied" and "what I did differently" slides; 11 core slides are marked "CORE" in the speaker notes (they total 5:00); all others are marked for reading and Q&A. `COVERAGE.md` maps every report section to its slides (no section is without a slide).
 - Equations on slides are plain text (for example "psi", "gamma"), not Word-style equation objects, so they stay editable but are less pretty than in the report.
 - Visual QA repeated for the new slides (all 50 rendered and checked) and for the report pages that changed (49 pages): fixed long pseudocode lines that wrapped, numbered lists showing double markers on the objectives slide, a two-line title, unequal column font sizes.
+
+## Visual QA pass, slides 37-50 and report pages 25-49
+- Rendered every one of these slides and pages and viewed them (contact sheets plus close-ups).
+- Slides 37-50 (glide, closer look, residual preliminary and rerun, demos, conclusion, limitations, future work, references, appendices A1-A4): no overflow, overlap or cut-off text; fonts are at least 14 pt; tables fit. The rerun slide shows TBD until the results land. Demo frames are small but legible.
+- Report pages 25-49 (sections 4.4 to 7): tables fit within margins, figures not squashed, equations complete, long tables break across pages with the header repeated.
+- Defect found and fixed: inline equation symbols (J, w_e) in dark table header cells were invisible (black on navy). Header cells now use plain text; checked tables 11, 13, 21, 25 and 26.
+- Slides 1-36 and pages 1-24 were rebuilt with the same layout and the fix touches only table header text; the layout did not change.
+- To repeat after the final results arrive: every slide and page with the residual rerun tables or figures.

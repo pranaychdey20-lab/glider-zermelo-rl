@@ -104,6 +104,8 @@ def md_table(tab: list[list[str]], align=None) -> str:
     head, body = tab[0], tab[1:]
     al = align or ["l"] + ["r"] * (len(head) - 1)
     sep = ["---:" if a == "r" else ":---" for a in al]
+    import re as _re
+    head = [_re.sub(r"\$([^$]+)\$", lambda m: m.group(1).replace("\\", ""), h) for h in head]
     L = ["| " + " | ".join(head) + " |", "| " + " | ".join(sep) + " |"]
     L += ["| " + " | ".join(r) + " |" for r in body]
     return "\n".join(L)

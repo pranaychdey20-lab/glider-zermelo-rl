@@ -518,7 +518,7 @@ Table notes: time and energy are means over the 91 maps every method solves; ene
 
 **Pre-registered verdicts.**
 
-| plain RL (PPO) vs | Success diff. [95% CI] (points) | Time ratio | Energy ratio | $J$ ratio [95% CI] | Verdict |
+| plain RL (PPO) vs | Success diff. [95% CI] (points) | Time ratio | Energy ratio | J ratio [95% CI] | Verdict |
 | :--- | ---: | ---: | ---: | ---: | :--- |
 | Straight line | 6.4 [3.2, 9.8] | 0.98 | 1.10 | 1.04 [1.02, 1.06] | Straight line better |
 | Current-compensated | 10.9 [6.0, 15.8] | 0.97 | 1.06 | 1.02 [0.98, 1.04] | no significant difference |
@@ -549,7 +549,7 @@ The double gyre is an easier field for every method. The ordering matches the ma
 
 ![Figure 9. Time-energy plane on common maps (buoyancy study). Figure from `results/figures/b_pareto.png`.](../results/figures/b_pareto.png){width=95%}
 
-| Family | $w_e/w_t$ | Success | Time [h] | Energy [kJ] | Mean glide [deg] |
+| Family | w_e/w_t | Success | Time [h] | Energy [kJ] | Mean glide [deg] |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | Planner, energy-aware | 0 | 91.5% | 21.0 | 206.9 | 27.0 |
 | Planner, energy-aware | 0.25 | 91.5% | 21.1 | 201.9 | 25.7 |
@@ -708,7 +708,7 @@ No configuration moved the glide: every mean glide is between 22.7 and 23.3 degr
 
 **Pre-registered verdicts on the fresh maps.**
 
-| Comparison | Success diff. [95% CI] (points) | Time ratio | Energy ratio | $J$ ratio [95% CI] | Verdict (rule) |
+| Comparison | Success diff. [95% CI] (points) | Time ratio | Energy ratio | J ratio [95% CI] | Verdict (rule) |
 | :--- | ---: | ---: | ---: | ---: | :--- |
 | Plain RL (PPO), best tuned (c + initial std 0.37) vs Planner, energy-aware (coarse map) | -20.0 [-26.4, -13.7] | 1.08 | 1.27 | 1.171 [1.164, 1.240] | Planner, energy-aware (coarse map) better |
 | Plain RL (PPO), best tuned (c + initial std 0.37) vs Planner, time only (coarse map) | -22.0 [-28.2, -16.1] | 1.22 | 1.01 | 1.097 [1.085, 1.155] | Planner, time only (coarse map) better |
@@ -727,7 +727,7 @@ The best tuned plain RL (PPO) (success 67.5% ± 2.9) is better than the untuned 
 
 **Glide diagnostics and the glide-learned criterion.** Two extra diagnostics were pre-registered. `split`: Plain RL (PPO) controls only the glide, the heading comes from the compensated rule. `discrete`: 13 heading levels times the planner's 5 glide levels. A pre-registered test, "glide learned", asks whether the mean glide changes by at least 3 degrees between energy weights 0 and 4 and the objective is no worse than the compensated rule.
 
-| Diagnostic | Seeds | Glide at weight ratio 0 [deg] | Glide at ratio 4 [deg] | Difference [deg] | $J$ ratio vs compensated | Glide learned? |
+| Diagnostic | Seeds | Glide at weight ratio 0 [deg] | Glide at ratio 4 [deg] | Difference [deg] | J ratio vs compensated | Glide learned? |
 | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
 | split | 3 | 23.96 | 24.20 | 0.24 | 1.048 | False |
 | discrete | 3 | 23.46 | 23.76 | 0.30 | 1.032 | False |
@@ -789,7 +789,7 @@ After the tuning study I looked more closely at why PPO ignores the glide contro
 
 **Still-water cost per kilometre versus glide** (from `h_stillwater.csv`; $J$ relative to the nominal glide):
 
-| Energy weight $w_e$ | Best glide [deg] | $J$ at 23 deg / $J$ at best glide |
+| Energy weight w_e | Best glide [deg] | J at 23 deg / J at best glide |
 | :--- | ---: | ---: |
 | 0.00 | 27.2 | 1.072 |
 | 0.25 | 27.2 | 1.020 |
@@ -799,7 +799,7 @@ After the tuning study I looked more closely at why PPO ignores the glide contro
 
 Table: Table 23. Still-water cost of the policy's starting glide (23 degrees) relative to the best glide
 
-| Discount $\gamma$ | Glide at $w_e=0$ [deg] | Glide at $w_e=4$ [deg] | Difference [deg] | Criterion (at least 3 deg) |
+| Discount gamma | Glide at w_e=0 [deg] | Glide at w_e=4 [deg] | Difference [deg] | Criterion (at least 3 deg) |
 | :--- | ---: | ---: | ---: | ---: |
 | 0.990 | 22.97 | 23.38 | 0.41 | not met |
 | 0.999 | 23.19 | 23.38 | 0.18 | not met |
@@ -816,7 +816,7 @@ Residual RL [15] is a **hybrid** controller, not plain RL (PPO) from scratch: a 
 
 **Results.**
 
-| Weight $w_e/w_t$ | Method | Success | Mean glide [deg] | $J$ ratio vs compensated [95% CI] | $J$ ratio vs planner [95% CI] |
+| Weight w_e/w_t | Method | Success | Mean glide [deg] | J ratio vs compensated [95% CI] | J ratio vs planner [95% CI] |
 | ---: | :--- | ---: | ---: | ---: | ---: |
 | 0 | Compensated rule | 57.0% | 27.2 | 1 | - |
 | 0 | Planner, energy-aware | 90.0% | 27.1 | - | 1 |
@@ -837,7 +837,7 @@ Table: Table 25. Residual hybrid against the rule, the planner and plain RL on f
 
 **Pre-registered criteria.**
 
-| Run | Glide at $w_e=0$ [deg] | Glide at $w_e=4$ [deg] | Difference [deg] | Compensated rule alone [deg] | Learned shift at $w_e=0$ / 4 [deg] | Glide-learned test | Beats planner at 0 / 1 / 4 |
+| Run | Glide at w_e=0 [deg] | Glide at w_e=4 [deg] | Difference [deg] | Compensated rule alone [deg] | Learned shift at w_e=0 / 4 [deg] | Glide-learned test | Beats planner at 0 / 1 / 4 |
 | :--- | ---: | ---: | ---: | ---: | ---: | :--- | :--- |
 | **Residual hybrid** (rule + learned correction) | 26.2 | 22.9 | 3.28 | 4.2 | -1.0 / -0.0 | True | no / no / no |
 | Plain RL with the consistency fix | 23.0 | 22.8 | 0.19 | 4.2 | -4.2 / -0.2 | not evaluable | no / no / no |
