@@ -86,7 +86,8 @@ def animate_runs(task: Task, runs: Sequence[dict[str, Any]], cfg: dict[str, Any]
 
 
 STYLE = {"straight": ("straight-line", "#c62828"), "planner_time": ("planner (time)", "#e07b00"),
-         "planner_energy": ("planner (energy)", "#8e44ad"), "rl": ("RL (PPO)", "#2e8b3e")}
+         "planner_energy": ("planner (energy)", "#8e44ad"), "rl": ("RL (PPO)", "#2e8b3e"),
+         "compensated": ("compensated rule", "#1f77b4")}
 
 
 def record_runs(map_seed: int, methods: Sequence[str], cfg: dict[str, Any], rl_run: str | None = None,
@@ -97,13 +98,19 @@ def record_runs(map_seed: int, methods: Sequence[str], cfg: dict[str, Any], rl_r
     from .evaluate import baseline_policy, rl_policy
     from .utils import RESULTS_DIR
 
+    import copy
     env = GliderEnv(cfg, kind=kind, map_seeds=np.array([map_seed]), record=True)
+    base_cfg = copy.deepcopy(cfg)   # baselines output full actions: never feed them through a residual/split mode
+    base_cfg["env"]["action_mode"] = "continuous"
+    base_env = GliderEnv(base_cfg, kind=kind, map_seeds=np.array([map_seed]), record=True)
     runs = []
     for m in methods:
         rl_path = Path(rl_run) if rl_run and rl_run.endswith(".zip") else RESULTS_DIR / "runs" / str(rl_run)
         pol = rl_policy(rl_path) if m == "rl" else baseline_policy(m, cfg)
-        res = run_episode(env, pol, map_seed, seed=map_seed)
+        res = run_episode(env if m == "rl" else base_env, pol, map_seed, seed=map_seed)
         label, color = STYLE[m]
+        if m == "rl" and cfg["env"].get("action_mode") == "residual":
+            label = "residual RL (hybrid: rule + learned correction)"
         runs.append({**res, "label": label, "color": color, "method": m})
     return env.task, runs
 
