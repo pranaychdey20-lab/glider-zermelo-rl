@@ -55,7 +55,7 @@ def run_jobs(jobs: list[list[str]], parallel: int) -> None:
 
 
 def finished(prefix: str) -> list[str]:
-    return [f"{prefix}_s{s}" for s in range(3) if (RUNS / f"{prefix}_s{s}" / "model.zip").exists()]
+    return [f"{prefix}_s{s}" for s in range(3) if (RUNS / f"{prefix}_s{s}" / "val_model.zip").exists()]   # finished, or cut with a val checkpoint
 
 
 def cmd_base(parallel: int) -> None:
