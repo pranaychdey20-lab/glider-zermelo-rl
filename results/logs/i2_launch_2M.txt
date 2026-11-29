@@ -1,0 +1,22 @@
+12:38:12 start i2_res_r0_s0
+12:38:12 start i2_res_r1_s0
+12:38:12 start i2_res_r4_s0
+12:38:12 start i2_res_r0_s1
+13:03:47 end i2_res_r0_s0 rc 0
+13:03:47 end i2_res_r0_s1 rc 0
+13:03:47 start i2_res_r1_s1
+13:03:47 start i2_res_r4_s1
+13:05:02 end i2_res_r1_s0 rc 0
+13:05:02 start i2_res_r0_s2
+13:05:12 end i2_res_r4_s0 rc 0
+13:05:12 start i2_res_r1_s2
+13:30:32 end i2_res_r1_s1 rc 0
+13:30:32 start i2_res_r4_s2
+13:31:07 end i2_res_r4_s1 rc 0
+13:31:07 start i2_res_r1_s3
+13:32:17 end i2_res_r1_s2 rc 0
+13:32:17 start i2_res_r1_s4
+13:32:57 end i2_res_r0_s2 rc 0
+13:59:32 end i2_res_r4_s2 rc 0
+13:59:52 end i2_res_r1_s3 rc 0
+14:01:27 end i2_res_r1_s4 rc 0
