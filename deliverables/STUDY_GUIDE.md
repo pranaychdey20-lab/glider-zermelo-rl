@@ -8,11 +8,11 @@ Plain-language guide to my project for someone who has not followed the work. Nu
 3. First I used a simple energy model (hotel power times time plus a turning cost).
 4. It gave no real time-energy trade-off, so I replaced it by a physics-informed buoyancy-pump model where a second action, the glide angle, trades speed against energy per kilometre.
 5. I compared four controllers on identical held-out maps: a straight line, a local current-compensated rule, a Dijkstra planner and a reinforcement-learning (PPO) policy.
-6. With the same information, the energy-aware planner wins: 87.5% success against 67.5% ± 2.9 for my best tuned RL, 57.5% for the straight line and 54.5% for the compensated rule.
-7. RL beats the straight line on success but, on the energy-weighted objective, it is level with the straight line and the local rule.
-8. RL never learned to use the glide angle; I tested six tuning ideas and two diagnostics, then looked closer at why.
-9. The closer look: I found no bug in the action path; at the main weight a perfect glide is worth only about 1 to 3% of the objective; the planner's lead over RL is mostly route choice, not glide; the glide's learning signal is noise-dominated (roughly 189,000 to 356,000 steps for one reliable gradient, while PPO updates on 2,048); and fixing the discount factor alone did not help (the glide moved 0.18 degrees between energy weights 0 and 4; I needed 3).
-10. As a follow-up I tried residual RL (a hybrid of a rule plus a learned correction): At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points). The glide-learned test is met on its letter (glide differs 3.3 degrees between weights 0 and 4), but the rule alone already moves the glide 4.2 degrees and the learned correction shifts it only -1.0 and -0.0 degrees, so I do not claim that RL learned the glide control. Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes.
+6. With the same information, the energy-aware planner wins: 87.5% success against 67.5% ± 2.9 for my best tuned plain RL (PPO), 57.5% for the straight line and 54.5% for the compensated rule.
+7. Plain RL (PPO) beats the straight line on success but, on the energy-weighted objective, it is level with the straight line and the local rule.
+8. Plain RL (PPO) never learned to use the glide angle; I tested six tuning ideas and two diagnostics, then looked closer at why.
+9. The closer look: I found no bug in the action path; at the main weight a perfect glide is worth only about 1 to 3% of the objective; the planner's lead over plain RL (PPO) is mostly route choice, not glide; the glide's learning signal is noise-dominated (roughly 189,000 to 356,000 steps for one reliable gradient, while PPO updates on 2,048); and fixing the discount factor alone did not help (the glide moved 0.18 degrees between energy weights 0 and 4; I needed 3).
+10. As a follow-up I tried residual RL (a hybrid of a rule plus a learned correction): At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points). The glide-learned test is met on its letter (glide differs 3.3 degrees between weights 0 and 4), but the rule alone already moves the glide 4.2 degrees and the learned correction shifts it only -1.0 and -0.0 degrees, so I do not claim that plain RL (PPO) learned the glide control. Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes.
 
 ## 2. The papers: what each did and how I used it
 | Paper | What it did, in plain words | How I used it |
@@ -20,27 +20,27 @@ Plain-language guide to my project for someone who has not followed the work. Nu
 | Leonard & Graver 2001 | Worked out how fast a glider moves forward for a given glide angle (a lift/drag "polar") | The speed-versus-glide-angle curve in my energy model; I reproduced their Table II within 1.6% as a code check |
 | Gunnarson et al. 2021 | Trained RL swimmers to cross a vortex wake; the agent that senses the local flow does far better than a flow-blind one (39% vs 99.9%) | My observation study: flow-blind, plus local current, full observation. Same direction, much smaller effect (56.3% ± 2.8, 60.8% ± 4.6, 64.8% ± 2.3) |
 | Mecanna et al. 2025 | Showed PPO matches a smart local heuristic only after careful tuning | My PPO recipe (observation normalisation, learning-rate decay, target KL 0.02, best checkpoint on validation maps), six tuning configurations and the local compensated rule as a fair baseline |
-| Johannink et al. 2019 | Residual RL: a hand-made controller plus a learned correction | My follow-up experiment: a hybrid (rule plus learned correction). At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points). The glide-learned test is met on its letter (glide differs 3.3 degrees between weights 0 and 4), but the rule alone already moves the glide 4.2 degrees and the learned correction shifts it only -1.0 and -0.0 degrees, so I do not claim that RL learned the glide control. Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes. |
+| Johannink et al. 2019 | Residual RL: a hand-made controller plus a learned correction | My follow-up experiment: a hybrid (rule plus learned correction). At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points). The glide-learned test is met on its letter (glide differs 3.3 degrees between weights 0 and 4), but the rule alone already moves the glide 4.2 degrees and the learned correction shifts it only -1.0 and -0.0 degrees, so I do not claim that plain RL (PPO) learned the glide control. Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes. |
 | Yang et al. 2022 (supporting) | Net buoyancy, pitch and energy of a glider | Cycle-energy structure, glide-angle limits and a calibration figure |
 | **Not applied:** Hayes et al. 2022 | One policy for all energy weights (multi-objective RL) | I set a test first (does the glide change by at least 3 degrees between weights 0 and 4?). It failed (0.24 and 0.30 degrees), so I did not apply it; it is a next step |
 | **Not implemented:** Zhang et al. 2025 | PPO with a look-ahead state | I found the paper and its public code; I did not read the full text and did not implement it |
 
 ## 3. Key numbers and what they mean
-- Final fresh maps (500000 to 500199, evaluated once): planner 87.5%, tuned RL 67.5% ± 2.9 (5 seeds), straight 57.5%, compensated 54.5%. Success is the share of maps where the glider reaches the goal within 1 km.
-- Objective ratio RL/planner 1.171 (CI 1.164 to 1.240): above 1 means RL is worse; the confidence interval excludes 1, so the difference is real on these maps.
-- My earlier buoyancy study (maps 400000 to 400199): planner 90.0%, RL 69.4%, straight 63.0%.
-- Time-energy trade-off: real for the planner (a shallower glide saves energy and costs time; on the 82 common maps, weight ratio 0 gives 21.0 h and 206.9 kJ, ratio 4 gives 25.3 h and 157.8 kJ; paired ratios 0.84 for time and 1.32 for energy, ratio 0 over ratio 4), absent for RL.
+- Final fresh maps (500000 to 500199, evaluated once): planner 87.5%, tuned plain RL (PPO) 67.5% ± 2.9 (5 seeds), straight 57.5%, compensated 54.5%. Success is the share of maps where the glider reaches the goal within 1 km.
+- Objective ratio plain RL (PPO)/planner 1.171 (CI 1.164 to 1.240): above 1 means plain RL (PPO) is worse; the confidence interval excludes 1, so the difference is real on these maps.
+- My earlier buoyancy study (maps 400000 to 400199): planner 90.0%, plain RL (PPO) 69.4%, straight 63.0%.
+- Time-energy trade-off: real for the planner (a shallower glide saves energy and costs time; on the 82 common maps, weight ratio 0 gives 21.0 h and 206.9 kJ, ratio 4 gives 25.3 h and 157.8 kJ; paired ratios 0.84 for time and 1.32 for energy, ratio 0 over ratio 4), absent for plain RL (PPO).
 - Observation study: flow-blind 56.3% ± 2.8; plus local current 60.8% ± 4.6; full 64.8% ± 2.3.
 
 ## 4. The main plots (in results/figures/)
-- `e_fresh2.png`: final comparison on the second fresh split; the planner bars are highest; RL is level with the straight line on the objective.
+- `e_fresh2.png`: final comparison on the second fresh split; the planner bars are highest; plain RL (PPO) is level with the straight line on the objective.
 - `b_results_main.png`: the same kind of comparison on my first buoyancy-model split.
-- `b_pareto.png`: time (x) against energy (y); lower left is better; the planner traces a curve, RL points cluster.
+- `b_pareto.png`: time (x) against energy (y); lower left is better; the planner traces a curve, plain RL (PPO) points cluster.
 - `b_training_curves.png`: training progress; flat curves mean learning stalled.
-- `demo_*` and `e_demo_val10006` (GIF/MP4): one map, each controller's track; a track that circles an eddy is a failure.
+- `deliverables/assets/demos/demo_*` (GIF/MP4; legends say plain RL (PPO) or residual RL (hybrid)): one map, each controller's track; a track that circles an eddy is a failure.
 
 ## 5. The glide-control story
-My RL policy's glide angle stayed near the middle of the allowed range (23 degrees) at every energy weight, while the planner moved its glide by about 8 degrees. I tried six tuning ideas (clip range, entropy, initial noise, small networks, reward scale, action gain): none moved it. Then I looked closer on validation maps only: I found no bug in the action path; at the main weight a perfect glide is worth only about 1 to 3% of the objective; the planner's lead over RL is mostly route choice, not glide; the glide's learning signal is noise-dominated (roughly 189,000 to 356,000 steps for one reliable gradient, while PPO updates on 2,048); and fixing the discount factor alone did not help (the glide moved 0.18 degrees between energy weights 0 and 4; I needed 3). I therefore did not apply the multi-objective method of Hayes. My follow-up was residual RL: At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points). The glide-learned test is met on its letter (glide differs 3.3 degrees between weights 0 and 4), but the rule alone already moves the glide 4.2 degrees and the learned correction shifts it only -1.0 and -0.0 degrees, so I do not claim that RL learned the glide control. Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes.
+My plain RL (PPO) policy's glide angle stayed near the middle of the allowed range (23 degrees) at every energy weight, while the planner moved its glide by about 8 degrees. I tried six tuning ideas (clip range, entropy, initial noise, small networks, reward scale, action gain): none moved it. Then I looked closer on validation maps only: I found no bug in the action path; at the main weight a perfect glide is worth only about 1 to 3% of the objective; the planner's lead over plain RL (PPO) is mostly route choice, not glide; the glide's learning signal is noise-dominated (roughly 189,000 to 356,000 steps for one reliable gradient, while PPO updates on 2,048); and fixing the discount factor alone did not help (the glide moved 0.18 degrees between energy weights 0 and 4; I needed 3). I therefore did not apply the multi-objective method of Hayes. My follow-up was residual RL: At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points). The glide-learned test is met on its letter (glide differs 3.3 degrees between weights 0 and 4), but the rule alone already moves the glide 4.2 degrees and the learned correction shifts it only -1.0 and -0.0 degrees, so I do not claim that plain RL (PPO) learned the glide control. Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes.
 
 ## 6. Honest limitations
 2-D reduced model; synthetic currents; partly assumed energy model (pump share, net buoyancy, turning cost); no real-glider validation; no mission range in km; several papers read only through their abstracts; longer training and other algorithms not tried; the results are simulation results and nothing more.
@@ -66,21 +66,21 @@ A cycle-averaged buoyancy-pump model: steady-glide speed from Leonard and Graver
 
 My first (legacy) model had energy about equal to hotel power times time, so energy tracked time and there was no real trade-off. The buoyancy model makes a steeper glide faster but costlier per kilometre.
 
-**6. Did RL beat the planner?**
+**6. Did plain RL (PPO) beat the planner?**
 
-No. On the final fresh maps (500000 to 500199) with the same information (the 11x11 coarse map), the energy-aware planner had 87.5% success vs 67.5% ± 2.9 for my best tuned RL (5 seeds); success difference -20.0 (CI -26.4 to -13.7) points; objective ratio RL/planner 1.171 (CI 1.164 to 1.240). On my earlier split: planner 90.0% vs RL 69.4%.
+No. On the final fresh maps (500000 to 500199) with the same information (the 11x11 coarse map), the energy-aware planner had 87.5% success vs 67.5% ± 2.9 for my best tuned plain RL (PPO) (5 seeds); success difference -20.0 (CI -26.4 to -13.7) points; objective ratio plain RL (PPO)/planner 1.171 (CI 1.164 to 1.240). On my earlier split: planner 90.0% vs plain RL (PPO) 69.4%.
 
-**7. Did RL beat anything?**
+**7. Did plain RL (PPO) beat anything?**
 
-My tuned RL beat straight-line (57.5%) and the compensated heuristic (54.5%) on success (67.5% ± 2.9), but it uses more energy, so on the weighted objective it is not significantly different from either (report Table 14). On my earlier split straight-line was better on the objective (ratio 1.04 (CI 1.02 to 1.06)).
+My tuned plain RL (PPO) beat straight-line (57.5%) and the compensated heuristic (54.5%) on success (67.5% ± 2.9), but it uses more energy, so on the weighted objective it is not significantly different from either (report Table 14). On my earlier split straight-line was better on the objective (ratio 1.04 (CI 1.02 to 1.06)).
 
 **8. Is the comparison fair?**
 
-RL and the planner see the same 11x11 coarse map and local current, the planner chooses glide from the same five levels with the same energy model, all on the same maps with the same dynamics. A separate, labelled experiment lets the planner use the true field.
+plain RL (PPO) and the planner see the same 11x11 coarse map and local current, the planner chooses glide from the same five levels with the same energy model, all on the same maps with the same dynamics. A separate, labelled experiment lets the planner use the true field.
 
-**9. Why did RL fail?**
+**9. Why did plain RL (PPO) fail?**
 
-Its mean glide stayed 22.9 to 23.4 degrees at every weight (the action-range midpoint is 23.0) and validation success plateaued at once. Six tuning configurations (weak glide signal, action scaling, untuned PPO) did not move the glide (mean glide 22.7 to 23.3 degrees), and two diagnostics failed my glide-learned criterion (glide changed 0.24 and 0.30 degrees between weights 0 and 4, needs 3). A closer look: I found no bug in the action path; at the main weight a perfect glide is worth only about 1 to 3% of the objective; the planner's lead over RL is mostly route choice, not glide; the glide's learning signal is noise-dominated (roughly 189,000 to 356,000 steps for one reliable gradient, while PPO updates on 2,048); and fixing the discount factor alone did not help (the glide moved 0.18 degrees between energy weights 0 and 4; I needed 3).
+Its mean glide stayed 22.9 to 23.4 degrees at every weight (the action-range midpoint is 23.0) and validation success plateaued at once. Six tuning configurations (weak glide signal, action scaling, untuned PPO) did not move the glide (mean glide 22.7 to 23.3 degrees), and two diagnostics failed my glide-learned criterion (glide changed 0.24 and 0.30 degrees between weights 0 and 4, needs 3). A closer look: I found no bug in the action path; at the main weight a perfect glide is worth only about 1 to 3% of the objective; the planner's lead over plain RL (PPO) is mostly route choice, not glide; the glide's learning signal is noise-dominated (roughly 189,000 to 356,000 steps for one reliable gradient, while PPO updates on 2,048); and fixing the discount factor alone did not help (the glide moved 0.18 degrees between energy weights 0 and 4; I needed 3).
 
 **10. Is more training the answer?**
 
@@ -88,7 +88,7 @@ Not by itself: with my first model a 6M-step run did worse than 2M steps because
 
 **11. How do you know the results are not luck?**
 
-Test maps were pre-registered and used once; methods run on identical (paired) maps; 95% bootstrap confidence intervals over maps; RL has 5 training seeds at the main weight (3 elsewhere). Decisions follow a pre-registered rule.
+Test maps were pre-registered and used once; methods run on identical (paired) maps; 95% bootstrap confidence intervals over maps; plain RL (PPO) has 5 training seeds at the main weight (3 elsewhere). Decisions follow a pre-registered rule.
 
 **12. What did you take from Gunnarson and Mecanna?**
 
@@ -104,19 +104,19 @@ Not the idea of RL for gliders (several papers exist). What I can claim is an op
 
 **15. What would you do next, and what are the limits?**
 
-Residual RL with more seeds and 2M steps, residual RL on the planner (where the gap is: route choice), longer training or a CNN on the map, a per-step glide reward, a forecast-error test, and, only once a glide that depends on the weight is really learned, the multi-objective method of Hayes et al. Calibrate against sea-trial data. My residual-RL result so far: At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points). The glide-learned test is met on its letter (glide differs 3.3 degrees between weights 0 and 4), but the rule alone already moves the glide 4.2 degrees and the learned correction shifts it only -1.0 and -0.0 degrees, so I do not claim that RL learned the glide control. Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km.
+Residual RL with more seeds and 2M steps, residual RL on the planner (where the gap is: route choice), longer training or a CNN on the map, a per-step glide reward, a forecast-error test, and, only once a glide that depends on the weight is really learned, the multi-objective method of Hayes et al. Calibrate against sea-trial data. My residual-RL result so far: At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points). The glide-learned test is met on its letter (glide differs 3.3 degrees between weights 0 and 4), but the rule alone already moves the glide 4.2 degrees and the learned correction shifts it only -1.0 and -0.0 degrees, so I do not claim that plain RL (PPO) learned the glide control. Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km.
 
 **16. What is a Zermelo problem?**
 
 Finding the fastest route for a vehicle that moves at a given speed through a flow (here ocean currents). Zermelo posed it for an airship in wind.
 
-**17. Why compare with a straight line and a planner?**
+**17. What is the difference between plain RL and residual RL?**
 
-The straight line is the naive reference; the Dijkstra planner is the classical, strong reference. A learned policy is only interesting if it beats the first and is competitive with the second.
+Plain RL (PPO): the network outputs the heading change and the glide angle itself and learns everything from scratch; it has a glide action and is trained on it, but ignores it (glide about 23 degrees). Residual RL (hybrid): the compensated rule proposes the action and a small learned correction is added, so the agent starts as the rule.
 
 **18. What does 'same information' mean?**
 
-RL and the planner both see an 11x11 map of the currents over the whole area plus the current at the glider; the planner on the true field is a separate labelled extra.
+plain RL (PPO) and the planner both see an 11x11 map of the currents over the whole area plus the current at the glider; the planner on the true field is a separate labelled extra.
 
 **19. What is the weighted objective J?**
 
@@ -141,6 +141,8 @@ To avoid tuning on the test maps: I wrote the protocol and decision rules before
 - **Observation / action:** what the controller sees / what it decides (heading change and glide angle).
 - **Reward, shaping, objective J:** the score the learner maximises (minus time, minus energy, progress bonus, goal bonus); J is the weighted time-plus-energy cost I report.
 - **Weight ratio:** how much energy is weighted relative to time.
+- **Plain RL (PPO):** the network outputs heading change and glide angle itself and learns everything from scratch.
+- **Residual RL (hybrid):** the compensated rule proposes the action and a small learned correction is added.
 - **Reinforcement learning (RL), policy, PPO:** learning a policy by trial and error; PPO is a standard algorithm that updates the policy in small, clipped steps.
 - **Seed:** a number that fixes randomness; I train with several seeds and report mean and spread.
 - **Learning-rate decay, target KL, clip range, entropy bonus, discount factor (gamma):** PPO settings: the update size shrinking over time, a limit on how much the policy may change per update, a clip on the update ratio, a bonus that encourages randomness, and how strongly future rewards count.

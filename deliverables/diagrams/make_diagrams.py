@@ -53,7 +53,7 @@ def control_loop():
     arrow(ax, (4.2, 3.4), (2.0, 2.7), "step outcome", color=ORANGE, off=(-0.5, 0.1))
     arrow(ax, (2.9, 2.1), (4.0, 2.1), "PPO update", color=ORANGE)
     ax.text(0.3, 0.7, "PPO updates the policy from the reward; the baselines have no learning.\n"
-            "RL and the planner receive the same information (11×11 coarse map + local current).",
+            "plain RL (PPO) and the planner receive the same information (11×11 coarse map + local current).",
             fontsize=9.5, color=GREY)
     fig.savefig(OUT / "diag_control_loop.png", dpi=200, bbox_inches="tight"); plt.close(fig)
 
@@ -94,8 +94,8 @@ def eval_protocol():
              ("held-out field\ndouble gyre\n(never trained on)", "#F3E8F6")]
     for i, (t, c) in enumerate(items):
         box(ax, 0.2 + i * 2.15, 1.3, 2.0, 1.6, t, fc=c, fs=9.5)
-    ax.text(0.2, 0.5, "Paired maps: every method and every RL seed runs the same maps. Time and energy are compared only on maps all methods solve.\n"
-            "Uncertainty: 95% percentile bootstrap over maps (2000 resamples); RL also reported as mean ± std over training seeds.",
+    ax.text(0.2, 0.5, "Paired maps: every method and every plain RL (PPO) seed runs the same maps. Time and energy are compared only on maps all methods solve.\n"
+            "Uncertainty: 95% percentile bootstrap over maps (2000 resamples); plain RL (PPO) also reported as mean ± std over training seeds.",
             fontsize=9.3, color=GREY)
     fig.savefig(OUT / "diag_eval_protocol.png", dpi=200, bbox_inches="tight"); plt.close(fig)
 

@@ -3,13 +3,13 @@ from pathlib import Path
 import imageio.v2 as imageio
 from common import RES, ASSETS
 
-DEMOS = ["i_demo_val10006", "e_demo_val10006", "demo_3way_val10006", "demo_heldout_gyre_test100000", "demo_rl_failure_val10000"]
+DEMOS = ["demo_residual_rl_val10006", "demo_plain_rl_val10006", "demo_3way_val10006", "demo_heldout_gyre_test100000", "demo_rl_failure_val10000"]
 
 
 def main():
     out = ASSETS / "frames"; out.mkdir(parents=True, exist_ok=True)
     for d in DEMOS:
-        g = RES / "figures" / f"{d}.gif"
+        g = ASSETS / "demos" / f"{d}.gif"
         if not g.exists():
             print("missing", g); continue
         fr = imageio.mimread(g, memtest=False)

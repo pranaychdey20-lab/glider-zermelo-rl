@@ -79,7 +79,7 @@ def main_table(b: B, cond="b_main", rows=None) -> list[list[str]]:
         ("compensated", "Current-compensated (local info)"),
         ("planner_time", "Planner, time only (coarse map)"),
         ("planner_energy", "Planner, energy-aware (coarse map)"),
-        ("rl", "RL (PPO)"),
+        ("rl", "Plain RL (PPO)"),
         ("random", "Random policy"),
     ]
     out = [["Method", "Success [95% CI]", "Time [h]", "Energy [kJ]", "Energy / straight"]]

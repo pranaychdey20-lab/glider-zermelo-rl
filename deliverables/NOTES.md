@@ -25,3 +25,8 @@ Regenerate everything: `python deliverables/build_all.py` (needs `pip install py
 
 ## Not done
 No Colab, no real-glider data, no new training experiments of my own beyond what is in `results/`.
+
+## Added later
+- Naming: the two kinds of RL are named "plain RL (PPO)" and "residual RL (hybrid)" throughout the report, slides, study guide, Q&A, talk and HOWTOUSE; plain "RL" is used only when I describe other papers or RL in general.
+- Demos: `deliverables/make_demo.py` records demos whose legends say "plain RL (PPO)" or "residual RL (hybrid)"; `--all-deliverable` rebuilds the five clips in `deliverables/assets/demos/` that the report and slides use. The animations written by `python run_all.py` keep the older legend "RL (PPO)".
+- Residual-RL rerun (3 seeds, 2M steps): report Section 5.10 and one slide are generated from `results/i2_per_run.csv`, `i2_summary.csv`, `i2_criteria.csv` and `docs/RESIDUAL_RUNS.md` (a one-line note per run is taken from the first line of that document that mentions the run id). Missing files give TBD. I tested the code path with temporary dummy files, which I deleted. The generator renders the tables generically and does not interpret them; check the section when the real files arrive.
