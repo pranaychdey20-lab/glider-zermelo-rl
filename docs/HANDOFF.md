@@ -1,8 +1,16 @@
 # HANDOFF
 
-Track I (residual RL hybrid, 2026-11-29) is the newest work and comes first; Track E, Track D and the Track A handoff follow unchanged below it.
+Track I2 (residual RL hybrid, final, 2026-11-29) and Track I (its 1-seed preliminary) are the newest work and come first; Track E, Track D and the Track A handoff follow unchanged below it.
 
-## Track I: residual RL on the compensated rule (Johannink 2019) + objective-consistency fix (2026-11-29, last updated 11:10 UTC)
+## Track I2: Residual RL (hybrid), 3-5 seeds, 2M steps (2026-11-29, last updated 14:15 UTC) - FINAL residual result
+**Labels.** *Plain RL* = PPO outputs heading and glide itself (has a glide action, trained on it, ignores it). *Residual RL (hybrid)* = compensated rule + learned bounded correction (Johannink 2019), not RL from scratch. Simulation only.
+- Pre-registered (EVAL_PROTOCOL.md Track I2, 12:20 UTC + amendment 12:38 UTC) before training; evaluated ONCE on fresh maps 800000-800199. All 11 runs finished (2M steps; weights 0 / 1 / 4 with seeds 0-2 / 0-4 / 0-2).
+- Per-run plain-language notes: **docs/RESIDUAL_RUNS.md** (start here). Tables: `results/i2_per_run.csv`, `i2_summary.csv` (also holds the Track I preliminary rows), `i2_criteria.csv`; figure `results/figures/i2_per_seed.png`; demo `results/figures/i2_demo_val10006.gif`; models `results/models/i2_res_r{0,1,4}_s0.zip`.
+- **Result:** the hybrid is a small, consistent improvement on the rule (J 0.981 / 0.987 / 0.993; success +2-3 points), far below the planner (success -32 to -36 points; J 1.14-1.23) and 14 points below Plain RL on success at the main weight. "Glide learned": NO; "beats planner": NO.
+- Run: `python scripts/i2_train.py` (~85 min on 4 cores), `python scripts/i2_analyze.py base && python scripts/i2_analyze.py rl && python scripts/i2_analyze.py report && python scripts/i2_runs_doc.py`.
+- NOT done: residual on the planner (the gap is route choice), per-step glide reward, Plain RL retrained with the consistency fix at 5 seeds.
+
+## Track I (PRELIMINARY: 1 seed, 1M steps): residual RL on the compensated rule (Johannink 2019) + objective-consistency fix (2026-11-29, last updated 11:10 UTC)
 **Residual RL is a HYBRID (hand-written rule + learned correction), not RL from scratch.** Simulation only. Pre-registered in docs/EVAL_PROTOCOL.md (Track I entry, 10:05 UTC) before training; evaluated ONCE on fresh maps 700000-700199 (`fresh3`). Motivation and diagnosis: docs/GLIDE_IDEAS.md (Track H).
 - **Cut:** 1M steps per run (not 2M), and ONE training seed per cell (seed 0). The container restarted at ~10:20 UTC and killed seeds 1-2; `i_cons_r4_s0` is its 400k-step validation checkpoint (docs/ASSUMPTIONS.md, Track I).
 - Sources: `results/i_summary.csv`, `i_paired.csv`, `i_glide.csv`, `i_criteria.csv`; raw `results/eval/i_fresh3_*.csv`; figures `results/figures/i_glide_success.png`, `i_demo_val10006.gif/.mp4`. Models: `results/models/i_res_r{0,1,4}_s0.zip` (+ `_vecnorm.npz`, `_config.yaml`).

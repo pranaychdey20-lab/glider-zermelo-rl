@@ -248,3 +248,9 @@ A preference-conditioned policy (Hayes 2022) learns one policy for all time/ener
 (2) The test measures the TOTAL glide; the rule contributes 4.2 deg of weight-dependence by itself and the residual's own shifts were -1.0 and -0.0 deg.
 (3) At weight 0 the rule already flies the steepest allowed glide (27.19 deg, the upper limit), so any residual is clipped on the steep side.
 
+### I2. Why one seed is not enough (Track I2)
+**What was done.** The residual (hybrid) experiment was repeated with 2M steps and 3-5 seeds per weight, on new maps (800000-800199).
+**Key idea.** With one seed the hybrid looked 3% better than the rule (J 0.970). With five seeds the average is 1.3% better (J 0.987, CI 0.972-1.001), and it no longer passes the bar written down in advance (0.98). Single runs spread from 0.971 to 1.002 (`results/i2_per_run.csv`). The first seed happened to be near the good end. A pre-registered bar plus several seeds is what keeps a lucky run from becoming a claim.
+**Change this and watch.** Open `results/figures/i2_per_seed.png`: one green dot per seed. Count how many dots are below the dashed 0.98 line at weight 1. Then read docs/RESIDUAL_RUNS.md for each run's story.
+**Explain it back.** Why does the hybrid succeed less often than Plain RL even though it is never worse than the rule? (Answer: it is tied to the rule's route; a +/-15 deg correction per step lets it steer around a little, but it learned only small corrections, so it inherits the rule's failures on maps where the direct crab route is blocked by currents. Plain RL learned its own routes.)
+
