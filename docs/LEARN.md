@@ -236,7 +236,7 @@ A preference-conditioned policy (Hayes 2022) learns one policy for all time/ener
 
 **Key idea.** A hybrid starts where the rule is, so even a noisy gradient can only make small changes around a decent controller. It worked a little: at the main weight it beats the rule on the objective by 3% (J ratio 0.970, CI 0.949-0.991) with the same success (`results/i_paired.csv`). It did not learn the glide trade-off: the rule already changes its glide by 4.2 deg between "time only" and "energy x4", and the residual reduced that to 3.3 deg. Passing a test "on the letter" while the effect belongs to the base controller is why you should always report what the base alone does.
 
-**Change this and watch.** `python -c "import pandas as pd; print(pd.read_csv('results/i_glide.csv').round(2))"`: compare `residual_rl_hybrid` with `compensated` at each ratio. Then watch `results/figures/i_demo_val10006.gif`: the hybrid's path lies almost on the rule's path, the planner takes another route.
+**Change this and watch.** `python -c "import pandas as pd; print(pd.read_csv('results/i_glide.csv').round(2))"`: compare `residual_rl_hybrid` with `compensated` at each ratio. Then watch `results/figures/i_demo_val10006.gif`: the hybrid's path stays close to the rule's. On this one map (fixed in advance as in Track E, not chosen for the result) it is WORSE than the rule (25.0 h / 218 kJ vs 23.7 h / 178 kJ): a 3% average gain does not mean every map improves.
 
 **Explain it back.**
 1. Why does zero-initialising the last layer make the untrained hybrid identical to the rule, and why is that useful for a noisy gradient?
