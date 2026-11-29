@@ -1,4 +1,4 @@
-# Track H proof-of-concept: pre-registration (written 2026-11-29 08:11 UTC, before the runs were trained)
+# Track H proof-of-concept: pre-registration (written 2026-11-29 07:41 UTC, before the runs were trained)
 
 Hypothesis (from the Track H diagnosis, scripts/h_discount.py): PPO's discount gamma = 0.99 makes the
 objective PPO maximises differ from the undiscounted return / J we evaluate (episodes are 150-400 steps,
