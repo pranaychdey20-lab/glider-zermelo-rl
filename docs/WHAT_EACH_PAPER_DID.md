@@ -13,7 +13,7 @@ Simulation study only. Nothing here is validated against a real glider. Every nu
 - `split`: RL controls only the glide; the heading comes from the compensated rule.
 - `discrete`: 13 heading levels x the planner's 5 glide levels.
 - Neither learned to change the glide with the energy weight.
-- `split` is WORSE than the compensated rule, which uses the same heading logic: success -4.5 points (CI -7.0 to -2.5) and J ratio 1.055 (CI 1.044-1.064) (`results/e_paired.csv`). `discrete`: success 65.5%, no significant J difference vs compensated. So even with steering removed, PPO picked glides worse than a one-line local rule.
+- `split` is WORSE than the compensated rule, which uses the same heading logic: success -4.5 points (CI -7.0 to -2.5) and J ratio 1.055 (CI 1.044-1.064) (`results/e_paired.csv`). So even with steering removed, PPO picked glides worse than a one-line local rule. `discrete`: success 65.5%, no significant J difference vs compensated.
 
 ## Bottom line
 RL still loses to the energy-aware planner given the same coarse map.
