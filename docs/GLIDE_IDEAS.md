@@ -5,7 +5,7 @@
 2. At the main weight (time = energy), there is almost nothing to learn from the glide. Picking the glide perfectly is worth only about 1-3% of the objective, and the planner's lead over RL comes from its ROUTE, not its glide.
 3. The learning signal for the glide is far too noisy: one reliable gradient sign needs about 200,000-500,000 steps, and PPO updates on 2,048.
 4. PPO also optimises a discounted return (gamma = 0.99, horizon ~100 steps, episodes 150-400 steps). With that discount, the best glide at weight 1 is the fastest glide (27 deg), not the nominal (20.7 deg), so training and evaluation point in different directions.
-5. Recommendation: (1) give the glide a low-noise signal (residual RL on the compensated rule, or a per-step glide cost from the energy model), and (2) set gamma >= 0.999. Report the glide only at weights where it matters (w_energy >= 4, or 0). The 1-seed proof-of-concept is in section 3.
+5. Proof-of-concept: fixing the discount alone (gamma 0.999) did NOT make RL use the glide (glide moved 0.18 deg between weights 0 and 4; it needed 3). Recommendation: give the glide a low-noise signal (residual RL on the compensated rule first, a per-step glide cost from the energy model as a labelled ablation). Then judge glide learning at weights 0 and 4, where it matters.
 
 Evidence = numbers from files produced in this track (`results/h_*.csv`, scripts `scripts/h_*.py`), all on validation maps 10000-10099 or analytic. No test seed was used. **Hypothesis** marks claims not tested here.
 
@@ -97,7 +97,7 @@ On real maps (100 validation maps), with heading fixed by the rule and the glide
 ### 1.7 Summary of causes, ranked by strength of evidence
 1. **There is little to gain at w = 1** (1-3% J). Evidence 1.2. Partly a property of the model: the nominal glide happens to be the still-water optimum at w = 1, because E_scale = P_nom x T_scale.
 2. **Signal-to-noise:** a few hundred thousand steps per reliable glide gradient. Evidence 1.4.
-3. **Discount mismatch** (gamma = 0.99 vs 150-400-step episodes, undiscounted shaping): it moves PPO's optimum and shrinks the w = 4 signal by 4.6x. Evidence 1.3 (analytic + rollouts). Its causal role in training is tested only by the PoC (section 3).
+3. **Discount mismatch** (gamma = 0.99 vs 150-400-step episodes, undiscounted shaping): it moves PPO's optimum and shrinks the w = 4 signal by 4.6x. Evidence 1.3 (analytic + rollouts). Its causal role was tested by the PoC (section 3): fixing gamma alone did not help, so it is NOT sufficient.
 4. Not supported: an action-path bug, exploration collapse, missing observations.
 
 ---
@@ -110,7 +110,7 @@ Costs are wall-clock on this 4-core container (2M PPO steps ≈ 17-25 min per ru
 |---|---|---|---|---|---|
 | 1 | **Residual RL on the compensated rule** (Johannink 2019). Action = rule's (heading, glide) + a learned residual; residual output initialised at 0; glide residual allowed ±4 deg. Optional: BC warm start of the full policy on the rule/planner instead. | Starts at the rule's state-dependent glide (already better than PPO, `e_paired.csv`). The policy only has to learn corrections, so the gradient problem (1.4) starts from a good point instead of a constant 23 deg. The planner-residual version also targets the real gap, route choice (1.2). | 2-3 h code + 1 h training (3 seeds x 2M) | Medium: may just reproduce the rule (residual stays at 0). Residual on the planner needs the planner inside the env (0.3 s per plan, fine). | Validation: (i) J ratio vs compensated ≤ 0.98 (paired, maps both solve, 3 seeds) and success not lower; (ii) glide(w=0) - glide(w=4) ≥ 3 deg (seed 0 at each weight). |
 | 2 | **Low-variance glide credit: per-step glide-only reward term.** Add r_glide = -c x [cost-per-metre-of-ground-progress at the chosen glide - the minimum over glides], from the local current and the energy model (the compensated rule's local cost), using the same weights. Alternative: a separate glide critic / reward decomposition (time+energy vs progress+terminal heads). | Makes the glide's consequence immediate, so the return-to-go noise (outcome ±5, future steps) no longer hides it. SNR rises from ~0.1 per update to roughly the per-step effect. | 1-2 h code + 1 h training | Medium-high: biases the policy toward the local rule's (myopic) glide, so it cannot learn route-dependent glide choices. It is reward engineering, so report with and without it. Not potential-based, so it changes the optimum. | Same as #1, plus: the glide within an episode correlates with the local cross-current (Spearman ρ > 0.3 on validation steps). |
-| 3 | **Fix the objective mismatch: gamma = 0.999 (horizon 1000 > 400 steps) and gamma-correct potential shaping** r = k (gamma Φ(s') − Φ(s)), with Φ = −d/d0. | Removes the gamma = 0.99 pull toward 27 deg at w = 1 and the 4.6x shrinkage at w = 4 (1.3). PPO then optimises the quantity checkpoint selection and evaluation use. | 0.5 h code (shaping) + 1 h training. PoC below (gamma only) | Medium: gamma = 0.999 raises return variance, so the SNR in 1.4 gets worse (t = 1.35 at gamma = 1 needs 189k steps). Probably only useful together with #1/#2. | PoC criterion (section 3); then the same as #1 (ii). |
+| 3 | **Fix the objective mismatch (PoC: gamma alone NOT sufficient, section 3): gamma = 0.999 (horizon 1000 > 400 steps) and gamma-correct potential shaping** r = k (gamma Φ(s') − Φ(s)), with Φ = −d/d0. | Removes the gamma = 0.99 pull toward 27 deg at w = 1 and the 4.6x shrinkage at w = 4 (1.3). PPO then optimises the quantity checkpoint selection and evaluation use. | 0.5 h code (shaping) + 1 h training. PoC below (gamma only) | Medium: gamma = 0.999 raises return variance, so the SNR in 1.4 gets worse (t = 1.35 at gamma = 1 needs 189k steps). Probably only useful together with #1/#2. | PoC criterion (section 3); then the same as #1 (ii). |
 | 4 | **Train and report at a weight where the glide matters + curriculum.** Start at w = 4 (and w = 0), then anneal to w = 1, or train a weight-conditioned policy with w in the observation (gateway to Hayes 2022). | At w = 1 the glide is worth ≤ 3% J (1.2): an honest, nearly flat objective. At w = 0/4 it is worth 7-8% still-water and the planner moves 8 deg. | 0.5 h code + 1-2 h training | Low technically. The scientific risk is that the headline weight 1 stays flat; that is a result, not a failure. | Glide(w=0) − glide(w=4) ≥ 3 deg AND monotone in w over {0, 1, 4}. |
 | 5 | **Centre the glide action on the nominal glide** (action 0 → 20.67 deg, e.g. asymmetric or piecewise-linear map), or start the policy bias at the per-weight still-water optimum. | The policy never moves from its initialisation (1.1). If it starts at the right still-water glide, a policy that ignores the state is already close to optimal at w = 1. | 0.5 h + 1 h training | Low. It is a prior, not learning: report it as such. Does not create the trade-off by itself. | Validation J ratio vs reference ≤ 0.99 with the glide within 1 deg of the still-water optimum at w ∈ {0, 1, 4}. |
 | 6 | **Lower-dimensional glide parametrisation:** one glide per episode (or per 36 steps) chosen by a separate head, i.e. a bandit-style glide schedule. | Aggregates ~150 steps of effect into one decision. The noise per decision is the episode's outcome, but there are only a few decisions to learn. | 2 h code + 1 h training | Medium: loses state dependence (strong-current boosts); SNR is still limited by the ±5 outcome noise. | As #4. |
@@ -120,14 +120,24 @@ Costs are wall-clock on this 4-core container (2M PPO steps ≈ 17-25 min per ru
 | 10 | More discrete levels / discrete glide only. | Explained failure (1.4): same credit-assignment noise, uniform start = 23 deg. Not recommended alone. | - | - | - |
 
 **What to do (recommendation).**
-- Combine #1 (residual on the compensated rule; it is the cheapest way to get both a sensible glide and a route-learning signal) with #3 (gamma 0.999 + correct shaping), and evaluate at w ∈ {0, 1, 4} (#4).
+- Do #1 first (residual on the compensated rule; it is the cheapest way to get both a sensible glide and a route-learning signal). Add #3 (gamma 0.999 + gamma-correct shaping) because it is free and aligns training with evaluation, even though the PoC shows it is not enough on its own. Evaluate at w ∈ {0, 1, 4} (#4).
 - Use #2 only as a labelled ablation.
 - State in the report that at w = 1 the glide is worth only 1-3% of J under this energy model. The RL-vs-planner gap (20 success points) is a route problem, which residual-on-planner or a map-reading architecture (CNN on the 11 x 11 map) addresses, not a glide problem.
 
 ---
 
 ## 3. Proof-of-concept (pre-registered in `docs/GLIDE_IDEAS_PREREG.md`, 07:41 UTC, before training)
-POC_RESULTS
+Runs: `split` mode (RL sets only the glide; heading = compensated rule), seed 0, 1M steps, w_energy 0 and 4, gamma 0.99 (control) vs 0.999 (treatment). Each run took 14 min. Evaluation: validation maps 10000-10099, deterministic, `val_model.zip` (`results/h_poc_val.csv`).
+
+| arm | glide w=0 | glide w=4 | difference | criterion (>= 3 deg) | success w=0 / w=4 |
+|---|---|---|---|---|---|
+| gamma 0.99 (control) | 22.97 | 23.38 | 0.41 deg | fail | 0.53 / 0.55 |
+| gamma 0.999 (treatment) | 23.19 | 23.38 | 0.18 deg | **fail** | 0.53 / 0.54 |
+
+- **Result:** both arms fail. Fixing the discount alone does NOT make PPO use the glide (1 seed, 1M steps). The discount mismatch (1.3) is real for the objective but not sufficient to explain the failure.
+- The strongest single number: at w = 0 a CONSTANT 27.19-deg glide with the same heading rule reaches validation return 2.75 (`h_fixed_glide_summary.csv`), while PPO reaches 1.60 (gamma 0.99) and 1.60 (gamma 0.999). PPO does not even find a constant offset worth +1.1 return.
+- That points to the gradient noise of 1.4 as the main bottleneck. The return-to-go noise means the glide-mean gradient never resolves its sign.
+- This moves ideas #1 and #2 (which attack the noise directly) further ahead of #3. It also suggests a cheaper first check of #6: a single learned glide bias per episode.
 
 ---
 
