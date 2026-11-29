@@ -180,8 +180,8 @@ def t_trade():
 def t_glide():
     tab = [["Method", "Mean glide [deg]", "Std across maps / episodes [deg]"]]
     for m, lab in [("straight", "Straight line (nominal)"), ("compensated", "Compensated"), ("planner_energy_r0", "Planner, ratio 0"),
-                   ("planner_energy_r1", "Planner, ratio 1"), ("planner_energy_r4", "Planner, ratio 4"), ("rl_r0", "plain RL (PPO), ratio 0"),
-                   ("rl_r1", "plain RL (PPO), ratio 1"), ("rl_r4", "plain RL (PPO), ratio 4"), ("rl_r16", "plain RL (PPO), ratio 16"), ("random", "Random (sanity)")]:
+                   ("planner_energy_r1", "Planner, ratio 1"), ("planner_energy_r4", "Planner, ratio 4"), ("rl_r0", "Plain RL (PPO), ratio 0"),
+                   ("rl_r1", "Plain RL (PPO), ratio 1"), ("rl_r4", "Plain RL (PPO), ratio 4"), ("rl_r16", "Plain RL (PPO), ratio 16"), ("random", "Random (sanity)")]:
         g = b.glide(m)
         tab.append([lab, f(g.glide_mean_deg, 1) if g is not None else TBD, f(g.glide_std_deg, 1) if g is not None else TBD])
     return md_table(tab)
@@ -194,7 +194,7 @@ def t_legacy():
         r = df[(df.condition == cond) & (df.method == m)]
         return r.iloc[0] if len(r) else None
     for m, lab, key in [("straight", "Straight line", "straight"), ("planner_time", "Planner, time", "planner_time"), ("planner_energy", "Planner, energy-aware", "planner_energy"),
-                        ("rl", "Plain Plain RL (PPO), main", "rl"), ("rl_stable", "Plain RL (PPO), stable variant (exploratory)", "rl_stable")]:
+                        ("rl", "Plain RL (PPO), main", "rl"), ("rl_stable", "Plain RL (PPO), stable variant (exploratory)", "rl_stable")]:
         r = g(s if m != "rl_stable" else a, "main" if m != "rl_stable" else "stable", m)
         fr = g(c, "confirm", m)
         if r is None:

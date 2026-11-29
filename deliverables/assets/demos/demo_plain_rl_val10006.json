@@ -1,0 +1,23 @@
+[
+ {
+  "label": "straight-line",
+  "method": "straight",
+  "reason": "timeout",
+  "time_h": 66.66666666666667,
+  "energy_kJ": 466.0061584770977
+ },
+ {
+  "label": "planner (energy)",
+  "method": "planner_energy",
+  "reason": "success",
+  "time_h": 23.333333333333332,
+  "energy_kJ": 168.7504451902724
+ },
+ {
+  "label": "plain RL (PPO)",
+  "method": "rl",
+  "reason": "success",
+  "time_h": 31.166666666666668,
+  "energy_kJ": 239.5476723473024
+ }
+]

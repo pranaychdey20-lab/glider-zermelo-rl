@@ -7,6 +7,7 @@
 Options: --weight {0,1,4} and --seed (training seed) for --kind residual/plain; --field double_gyre; --out PATH (without extension).
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -36,7 +37,16 @@ def make(kind, map_seed, out, field=None, seed=0, weight=1):
         if r.get("method") == "rl":
             r["label"], r["color"] = style
     title = f"map {map_seed} ({task.kind}); {style[0]}"
-    return animate.animate_runs(task, runs, cfg, Path(out), title)
+    paths = animate.animate_runs(task, runs, cfg, Path(out), title)
+    write_summary(runs, cfg, Path(out))
+    return paths
+
+
+def write_summary(runs, cfg, out):
+    dt = cfg["glider"]["dt_s"]
+    rows = [{"label": r["label"], "method": r.get("method"), "reason": str(r["reason"]), "time_h": (len(r["traj"]) - 1) * dt / 3600.0,
+             "energy_kJ": float(r["energy_trace"][-1]) / 1000.0} for r in runs]
+    Path(str(out) + ".json").write_text(json.dumps(rows, indent=1))
 
 
 def relabel_saved(npz, out_dir):
@@ -46,7 +56,10 @@ def relabel_saved(npz, out_dir):
     for r in runs:
         if r.get("method") == "rl" or "RL" in str(r.get("label", "")):
             r["label"] = PLAIN[0]
-    return animate.animate_runs(task, runs, cfg, Path(out_dir) / Path(npz).stem, f"map {task.seed} ({task.kind}) {note}".strip())
+    out = Path(out_dir) / Path(npz).stem
+    paths = animate.animate_runs(task, runs, cfg, out, f"map {task.seed} ({task.kind}) {note}".strip())
+    write_summary(runs, cfg, out)
+    return paths
 
 
 def main():

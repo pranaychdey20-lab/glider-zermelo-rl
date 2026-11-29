@@ -328,10 +328,10 @@ The planner and the compensated heuristic show a genuine trade-off, produced by 
 | Planner, ratio 0 | 27.0 | 1.0 |
 | Planner, ratio 1 | 20.8 | 1.8 |
 | Planner, ratio 4 | 19.4 | 1.1 |
-| plain RL (PPO), ratio 0 | 23.3 | 2.3 |
-| plain RL (PPO), ratio 1 | 22.9 | 2.3 |
-| plain RL (PPO), ratio 4 | 22.9 | 2.8 |
-| plain RL (PPO), ratio 16 | 23.2 | 2.0 |
+| Plain RL (PPO), ratio 0 | 23.3 | 2.3 |
+| Plain RL (PPO), ratio 1 | 22.9 | 2.3 |
+| Plain RL (PPO), ratio 4 | 22.9 | 2.8 |
+| Plain RL (PPO), ratio 16 | 23.2 | 2.0 |
 | Random (sanity) | 23.0 | 0.2 |
 
 Table: Table 10. Glide angle used by each method
@@ -352,7 +352,7 @@ In Section 5.7 I tested these hypotheses with six tuning configurations and two 
 | Straight line | 65.5% [59.0%, 71.5%] | 26.1 | 47.7 | 1.000 | 67.5% |
 | Planner, time | 95.0% [92.0%, 98.0%] | 23.5 | 45.7 | 0.987 | 96.0% |
 | Planner, energy-aware | 94.5% [91.0%, 97.5%] | 23.6 | 45.7 | 0.985 | 95.5% |
-| Plain Plain RL (PPO), main | 80.4% ± 2.7 [75.5%, 84.9%] | 24.9 | 46.5 | 0.994 | 82.4% ± 1.8 |
+| Plain RL (PPO), main | 80.4% ± 2.7 [75.5%, 84.9%] | 24.9 | 46.5 | 0.994 | 82.4% ± 1.8 |
 | Plain RL (PPO), stable variant (exploratory) | 85.0% ± 2.6 [80.4%, 89.0%] | 24.4 | 45.3 | 0.973 | 85.6% ± 2.4 |
 
 Table: Table 11. Results with my first (legacy) energy model

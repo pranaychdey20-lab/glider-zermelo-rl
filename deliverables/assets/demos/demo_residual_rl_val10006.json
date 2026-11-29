@@ -1,0 +1,23 @@
+[
+ {
+  "label": "compensated rule",
+  "method": "compensated",
+  "reason": "success",
+  "time_h": 23.666666666666668,
+  "energy_kJ": 178.27791649934485
+ },
+ {
+  "label": "planner (energy)",
+  "method": "planner_energy",
+  "reason": "success",
+  "time_h": 23.333333333333332,
+  "energy_kJ": 168.7504451902724
+ },
+ {
+  "label": "residual RL (hybrid)",
+  "method": "rl",
+  "reason": "success",
+  "time_h": 25.0,
+  "energy_kJ": 218.23174557706793
+ }
+]

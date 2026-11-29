@@ -14,90 +14,106 @@ sys.path.insert(0, str(ROOT / "src"))
 OUT = ROOT / "deliverables" / "assets"
 OUT.mkdir(exist_ok=True)
 NAVY, TEAL, ORANGE, GREY, LIGHT = "#12355B", "#1B8A8F", "#E07A1F", "#5C6670", "#EAF1F7"
-plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 11})
+plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 12})
 
 
-def box(ax, x, y, w, h, text, fc=LIGHT, ec=NAVY, fs=10.5, bold=False):
-    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.08", fc=fc, ec=ec, lw=1.6))
-    ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, color=NAVY,
-            fontweight="bold" if bold else "normal", wrap=True)
+_BOXES = []
 
 
-def arrow(ax, p, q, text="", color=GREY, off=(0, 0.12), fs=9, rad=0.0):
-    ax.add_patch(FancyArrowPatch(p, q, arrowstyle="-|>", mutation_scale=14, lw=1.6, color=color,
-                                 connectionstyle=f"arc3,rad={rad}"))
+def box(ax, x, y, w, h, text, fc=LIGHT, ec=NAVY, fs=12, bold=False):
+    p = FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.02,rounding_size=0.08", fc=fc, ec=ec, lw=1.6)
+    ax.add_patch(p)
+    t = ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=fs, color=NAVY, fontweight="bold" if bold else "normal", linespacing=1.15)
+    _BOXES.append((t, p, text))
+
+
+def arrow(ax, p, q, text="", color=GREY, off=(0, 0.1), fs=12, rad=0.0):
+    ax.add_patch(FancyArrowPatch(p, q, arrowstyle="-|>", mutation_scale=14, lw=1.6, color=color, connectionstyle=f"arc3,rad={rad}"))
     if text:
-        ax.text((p[0] + q[0]) / 2 + off[0], (p[1] + q[1]) / 2 + off[1], text, ha="center", va="bottom",
-                fontsize=fs, color=color)
+        ax.text((p[0] + q[0]) / 2 + off[0], (p[1] + q[1]) / 2 + off[1], text, ha="center", va="bottom", fontsize=fs, color=color)
 
 
 def canvas(w, h):
+    _BOXES.clear()
     fig, ax = plt.subplots(figsize=(w, h))
     ax.set_xlim(0, w); ax.set_ylim(0, h); ax.axis("off")
     return fig, ax
 
 
+def save(fig, name):
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    for t, p, text in _BOXES:
+        tb, pb = t.get_window_extent(rend), p.get_window_extent(rend)
+        if tb.x0 < pb.x0 + 2 or tb.x1 > pb.x1 - 2 or tb.y0 < pb.y0 + 2 or tb.y1 > pb.y1 - 2:
+            print("WARNING text overflows its box in", name, ":", text.replace("\n", " / "))
+    fig.savefig(OUT / name, dpi=200, bbox_inches="tight", pad_inches=0.08); plt.close(fig)
+
+
+W, H = 2.75, 1.3
+C1, C2 = 0.0, 3.65
+
+
 def control_loop():
-    fig, ax = canvas(11, 5.2)
-    box(ax, 0.3, 3.4, 2.6, 1.2, "Current field\n$\\psi(x,y,t)$ → $(u,v)$\n(not known to the agent\nexcept through sensing)", fc="#FFF3E6", ec=ORANGE)
-    box(ax, 4.0, 3.4, 2.8, 1.2, "Glider kinematics\nheading $h$, glide angle $\\gamma$\nRK2, 10-min step", bold=True)
-    box(ax, 7.9, 3.4, 2.8, 1.2, "State\nposition $(x,y)$, time,\nenergy used")
-    box(ax, 7.9, 1.5, 2.8, 1.2, "Observation builder\n(goal-frame, local current,\npatch, coarse map)")
-    box(ax, 4.0, 1.5, 2.8, 1.2, "Controller\nstraight / compensated /\nplanner / PPO policy", fc="#E3F4F4", ec=TEAL, bold=True)
-    box(ax, 0.3, 1.5, 2.6, 1.2, "Reward\n$-w_t\\,dt-w_e\\,E$\n+ shaping + terminal")
-    arrow(ax, (2.9, 4.0), (4.0, 4.0), "$u,v$")
-    arrow(ax, (6.8, 4.0), (7.9, 4.0))
-    arrow(ax, (9.3, 3.4), (9.3, 2.7))
-    arrow(ax, (7.9, 2.1), (6.8, 2.1), "obs")
-    arrow(ax, (5.4, 2.7), (5.4, 3.4), "action: $\\Delta h$, $\\gamma$", off=(1.0, -0.1))
-    arrow(ax, (4.2, 3.4), (2.0, 2.7), "step outcome", color=ORANGE, off=(-0.5, 0.1))
-    arrow(ax, (2.9, 2.1), (4.0, 2.1), "PPO update", color=ORANGE)
-    ax.text(0.3, 0.7, "PPO updates the policy from the reward; the baselines have no learning.\n"
-            "plain RL (PPO) and the planner receive the same information (11×11 coarse map + local current).",
-            fontsize=9.5, color=GREY)
-    fig.savefig(OUT / "diag_control_loop.png", dpi=200, bbox_inches="tight"); plt.close(fig)
+    fig, ax = canvas(6.4, 6.2)
+    box(ax, C1, 4.6, W, 1.5, "Controller\nstraight, compensated,\nplanner, plain RL (PPO),\nresidual RL (hybrid)", fc="#E3F4F4", ec=TEAL)
+    box(ax, C2, 4.6, W, 1.5, "Glider motion\nheading, glide angle,\nRK2 10-min step,\nhidden current")
+    box(ax, C1, 2.7, W, H, "Observation\ngoal frame, local current,\npatch, coarse map")
+    box(ax, C2, 2.7, W, H, "State\nposition, time,\nenergy used")
+    box(ax, C1, 0.7, W, H, "Reward (RL only)\n-time, -energy,\n+ progress, + goal bonus")
+    arrow(ax, (C1 + W, 5.35), (C2, 5.35)); ax.text((C1 + W + C2) / 2, 5.0, "action", ha="center", fontsize=12, color=GREY)
+    arrow(ax, (C2 + W / 2, 4.6), (C2 + W / 2, 4.0))
+    arrow(ax, (C2, 3.35), (C1 + W, 3.35))
+    arrow(ax, (C1 + W / 2, 4.0), (C1 + W / 2, 4.6))
+    arrow(ax, (C2 + 0.6, 2.7), (C1 + W - 0.2, 1.55), color=ORANGE); ax.text(C2 + 0.2, 1.9, "outcome", fontsize=12, color=ORANGE)
+    ax.text(C2, 0.95, "Only the two RL\ncontrollers learn.", fontsize=12, color=GREY, va="center")
+    save(fig, "diag_control_loop.png")
 
 
 def energy_flow():
-    fig, ax = canvas(11, 4.2)
-    box(ax, 0.2, 1.6, 2.0, 1.2, "Glide angle\n$\\gamma\\in[18.9^\\circ,27.2^\\circ]$\n(action 2)", fc="#E3F4F4", ec=TEAL)
-    box(ax, 2.7, 1.6, 2.4, 1.2, "Steady-glide polar\n(Leonard & Graver)\n$V(\\gamma)$, $\\alpha(\\gamma)$")
-    box(ax, 5.6, 2.5, 2.4, 1.1, "$v_h=V\\cos\\gamma$\n$t_{cyc}=2d/(V\\sin\\gamma)$")
-    box(ax, 5.6, 0.8, 2.4, 1.1, "$E_{cyc}=P_h t_{cyc}+E_{fix}+\\frac{2Bd}{\\eta}$\n(Yang et al. structure)")
-    box(ax, 8.5, 1.6, 2.3, 1.2, "Per step:\nmove at $v_h$, spend\n$P(\\gamma)\\,dt$", bold=True)
-    arrow(ax, (2.2, 2.2), (2.7, 2.2)); arrow(ax, (5.1, 2.4), (5.6, 2.9)); arrow(ax, (5.1, 2.0), (5.6, 1.4))
-    arrow(ax, (8.0, 3.0), (8.5, 2.5)); arrow(ax, (8.0, 1.4), (8.5, 1.9))
-    ax.text(0.2, 0.15, "Steeper glide: faster over ground but more pump strokes per kilometre → a time-energy trade-off.",
-            fontsize=9.5, color=GREY)
-    fig.savefig(OUT / "diag_energy_model.png", dpi=200, bbox_inches="tight"); plt.close(fig)
+    fig, ax = canvas(6.4, 6.0)
+    box(ax, C1, 4.5, W, H, "Glide angle (action 2)\n18.9 to 27.2 degrees", fc="#E3F4F4", ec=TEAL)
+    box(ax, C2, 4.5, W, H, "Steady-glide polar\n(Leonard & Graver)\nspeed V(glide angle)")
+    box(ax, C2, 2.7, W, 1.5, "Horizontal speed\nv_h = V cos(angle)\ncycle time\n2d / (V sin(angle))")
+    box(ax, C1, 2.7, W, 1.5, "Cycle energy\n(structure from\nYang et al.)\nhotel + fixed + pump")
+    box(ax, C1, 0.5, 6.4, 1.2, "Each 10-minute step: move at v_h and\nspend the cycle-averaged power")
+    arrow(ax, (C1 + W, 5.15), (C2, 5.15)); arrow(ax, (C2 + W / 2, 4.5), (C2 + W / 2, 4.2)); arrow(ax, (C2, 3.45), (C1 + W, 3.45))
+    arrow(ax, (C1 + W / 2, 2.7), (C1 + W / 2, 1.7))
+    ax.text(C1, 3.75, "", fontsize=12)
+    save(fig, "diag_energy_model.png")
 
 
 def rl_pipeline():
-    fig, ax = canvas(11, 4.6)
-    box(ax, 0.2, 2.9, 2.3, 1.1, "Map generator\nseed → eddies / jet\n+ start, goal")
-    box(ax, 3.0, 2.9, 2.3, 1.1, "Vectorised env\n8 copies,\n10-min steps", bold=True)
-    box(ax, 5.8, 2.9, 2.3, 1.1, "VecNormalize\n(obs only)")
-    box(ax, 8.6, 2.9, 2.2, 1.1, "PPO actor-critic\nMLP 128×128", fc="#E3F4F4", ec=TEAL, bold=True)
-    box(ax, 5.8, 0.9, 2.3, 1.1, "Validation maps\n10000–10099\nevery 200k steps")
-    box(ax, 8.6, 0.9, 2.2, 1.1, "Keep best\ncheckpoint\n(val_model.zip)", bold=True)
-    box(ax, 3.0, 0.9, 2.3, 1.1, "PPO settings:\nLR decay to 0,\ntarget KL 0.02")
-    arrow(ax, (2.5, 3.45), (3.0, 3.45)); arrow(ax, (5.3, 3.45), (5.8, 3.45)); arrow(ax, (8.1, 3.45), (8.6, 3.45))
-    arrow(ax, (9.7, 2.9), (9.7, 2.0)); arrow(ax, (8.6, 1.45), (8.1, 1.45))
-    ax.text(0.2, 0.2, "2 M steps per run; 5 training seeds at the main weight, 3 at each other weight.", fontsize=9.5, color=GREY)
-    fig.savefig(OUT / "diag_rl_training.png", dpi=200, bbox_inches="tight"); plt.close(fig)
+    fig, ax = canvas(6.4, 6.4)
+    box(ax, C1, 5.0, W, H, "Map generator\nseed gives eddies or jet,\nstart and goal")
+    box(ax, C2, 5.0, W, H, "8 parallel\nenvironments,\n10-minute steps")
+    box(ax, C2, 3.4, W, H, "Observation\nnormalisation\n(VecNormalize)")
+    box(ax, C1, 3.4, W, H, "PPO network\n128 x 128 units", fc="#E3F4F4", ec=TEAL)
+    box(ax, C1, 1.8, W, H, "Validation maps\n10000-10099, checked\nevery 200k steps")
+    box(ax, C2, 1.8, W, H, "Keep the best\ncheckpoint")
+    box(ax, C1, 0.1, 6.4, 1.1, "PPO settings: learning rate decays to 0,\ntarget KL 0.02; 2M steps per run")
+    arrow(ax, (C1 + W, 5.65), (C2, 5.65)); arrow(ax, (C2 + W / 2, 5.0), (C2 + W / 2, 4.7)); arrow(ax, (C2, 4.05), (C1 + W, 4.05))
+    arrow(ax, (C1 + W / 2, 3.4), (C1 + W / 2, 3.1)); arrow(ax, (C1 + W, 2.45), (C2, 2.45))
+    save(fig, "diag_rl_training.png")
+
+
+SPLITS = [("Train", "map seeds 0-9999\nnew map at every reset", "#E3F4F4"),
+          ("Validation", "seeds 10000-10099\ndesign, checkpoints", "#FFF3E6"),
+          ("Fresh test 1", "seeds 400000-400199\nbuoyancy study", LIGHT),
+          ("Fresh test 2", "seeds 500000-500199\nobservation study", LIGHT),
+          ("Fresh test 3", "seeds 700000-700199\nfirst residual run", LIGHT),
+          ("Fresh test 4", "seeds 800000-800199\nrepeated residual runs", LIGHT),
+          ("Held-out field", "double gyre, same seeds\nnever trained on", "#F3E8F6")]
 
 
 def eval_protocol():
-    fig, ax = canvas(11, 3.6)
-    items = [("train\nseeds 0–9999\n(sampled each reset)", "#E3F4F4"), ("validation\n10000–10099\nchoose checkpoint,\nconfiguration", "#FFF3E6"),
-             ("fresh test 1 (buoyancy study)\n400000–400199\nevaluated once", LIGHT), ("fresh test 2 (observation study)\n500000–500199\nevaluated once", LIGHT),
-             ("held-out field\ndouble gyre\n(never trained on)", "#F3E8F6")]
-    for i, (t, c) in enumerate(items):
-        box(ax, 0.2 + i * 2.15, 1.3, 2.0, 1.6, t, fc=c, fs=9.5)
-    ax.text(0.2, 0.5, "Paired maps: every method and every plain RL (PPO) seed runs the same maps. Time and energy are compared only on maps all methods solve.\n"
-            "Uncertainty: 95% percentile bootstrap over maps (2000 resamples); plain RL (PPO) also reported as mean ± std over training seeds.",
-            fontsize=9.3, color=GREY)
-    fig.savefig(OUT / "diag_eval_protocol.png", dpi=200, bbox_inches="tight"); plt.close(fig)
+    fig, ax = canvas(6.4, 6.6)
+    pos = [(C1, 5.3), (C2, 5.3), (C1, 3.9), (C2, 3.9), (C1, 2.5), (C2, 2.5), (C1, 1.1)]
+    for (t, d, c), (x, y) in zip(SPLITS, pos):
+        box(ax, x, y, W, 1.2, f"{t}\n{d}", fc=c)
+    box(ax, C2, 1.1, W, 1.2, "Each fresh split is\nevaluated once", fc="white")
+    ax.text(C1, 0.45, "All methods run the same maps (paired);\n95% bootstrap over maps.", fontsize=12, color=GREY)
+    save(fig, "diag_eval_protocol.png")
 
 
 def fields_and_div():
