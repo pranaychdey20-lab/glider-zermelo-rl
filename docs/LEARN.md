@@ -230,3 +230,21 @@ A preference-conditioned policy (Hayes 2022) learns one policy for all time/ener
 (1) J is computed only on maps both agents solve. (b) solves 4.5 points more maps, but on the shared maps it flies faster and spends much more energy (energy / straight 1.19 vs 1.07). Its objective there is 2% worse (J ratio 1.020).
 (2) The policy's mean glide never depended on the state or on the weight. The problem is credit assignment for that action under PPO at this budget, not information. The planner, with the same map, moves its glide by 8 deg.
 (3) Choosing among 7 configurations by test score would pick partly on luck and overstate the result. Validation picks; the untouched test split measures.
+
+### I1. Residual RL: let the rule drive, learn only the correction (Johannink 2019; Track I)
+**What was done.** Instead of learning steering and glide from nothing, the agent's action is ADDED to the compensated rule's action: up to 15 deg more or less turn per step, up to 4 deg steeper or shallower glide. The last layer of the policy starts at zero, so before training the agent is exactly the rule. We also made PPO optimise the quantity we score (discount 0.999 and a progress bonus k(0.999 Phi' - Phi) that cannot be farmed). One seed per setting, 1M steps, tested once on 200 new maps.
+
+**Key idea.** A hybrid starts where the rule is, so even a noisy gradient can only make small changes around a decent controller. It worked a little: at the main weight it beats the rule on the objective by 3% (J ratio 0.970, CI 0.949-0.991) with the same success (`results/i_paired.csv`). It did not learn the glide trade-off: the rule already changes its glide by 4.2 deg between "time only" and "energy x4", and the residual reduced that to 3.3 deg. Passing a test "on the letter" while the effect belongs to the base controller is why you should always report what the base alone does.
+
+**Change this and watch.** `python -c "import pandas as pd; print(pd.read_csv('results/i_glide.csv').round(2))"`: compare `residual_rl_hybrid` with `compensated` at each ratio. Then watch `results/figures/i_demo_val10006.gif`: the hybrid's path lies almost on the rule's path, the planner takes another route.
+
+**Explain it back.**
+1. Why does zero-initialising the last layer make the untrained hybrid identical to the rule, and why is that useful for a noisy gradient?
+2. The glide criterion passed. Why is that NOT evidence that RL learned the glide here?
+3. Why can the hybrid at weight 0 only make the glide shallower?
+
+### Answers (Track I)
+(1) The action mean is the last layer's output; with zero weights and bias it is 0 for every observation, and residual 0 = the rule's action. The learner then only needs gradient signs for small corrections near a good controller, instead of finding a whole policy from a constant 23-deg start.
+(2) The test measures the TOTAL glide; the rule contributes 4.2 deg of weight-dependence by itself and the residual's own shifts were -1.0 and -0.0 deg.
+(3) At weight 0 the rule already flies the steepest allowed glide (27.19 deg, the upper limit), so any residual is clipped on the steep side.
+

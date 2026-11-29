@@ -1,6 +1,46 @@
 # HANDOFF
 
-Track E (observation study + glide tuning, buoyancy model) is the newest work and comes first. Track D and the Track A handoff follow unchanged below it.
+Track I (residual RL hybrid, 2026-11-29) is the newest work and comes first; Track E, Track D and the Track A handoff follow unchanged below it.
+
+## Track I: residual RL on the compensated rule (Johannink 2019) + objective-consistency fix (2026-11-29, last updated 11:10 UTC)
+**Residual RL is a HYBRID (hand-written rule + learned correction), not RL from scratch.** Simulation only. Pre-registered in docs/EVAL_PROTOCOL.md (Track I entry, 10:05 UTC) before training; evaluated ONCE on fresh maps 700000-700199 (`fresh3`). Motivation and diagnosis: docs/GLIDE_IDEAS.md (Track H).
+- **Cut:** 1M steps per run (not 2M), and ONE training seed per cell (seed 0). The container restarted at ~10:20 UTC and killed seeds 1-2; `i_cons_r4_s0` is its 400k-step validation checkpoint (docs/ASSUMPTIONS.md, Track I).
+- Sources: `results/i_summary.csv`, `i_paired.csv`, `i_glide.csv`, `i_criteria.csv`; raw `results/eval/i_fresh3_*.csv`; figures `results/figures/i_glide_success.png`, `i_demo_val10006.gif/.mp4`. Models: `results/models/i_res_r{0,1,4}_s0.zip` (+ `_vecnorm.npz`, `_config.yaml`).
+
+### How to run
+```bash
+python scripts/i_train.py                       # 11 runs (i_res weights 0/1/4 x 3 seeds, i_cons 0/4 seed 0), 1M steps, 4 parallel
+python scripts/i_analyze.py base && python scripts/i_analyze.py rl && python scripts/i_analyze.py report
+python -m glider_rl.animate --config results/models/i_res_r1_s0_config.yaml --map 10006 \
+    --methods compensated planner_energy rl --rl-run results/models/i_res_r1_s0.zip --out results/figures/my_demo
+```
+
+### Results (fresh3, seed 0; [95% map-bootstrap CI])
+| weight w_e/w_t | method | success | mean glide [deg] | J ratio vs compensated (maps both solve) | J ratio vs planner_energy |
+|---|---|---|---|---|---|
+| 0 | compensated | 57.0% | 27.2 | 1 | - |
+| 0 | planner_energy | 90.0% | 27.1 | - | 1 |
+| 0 | **residual hybrid** | 55.5% | 26.2 | 0.985 [0.970, 1.000] | 1.149 [1.107, 1.199] |
+| 0 | plain RL + consistency fix | 66.0% | 23.0 | 1.075 [1.034, 1.117] | 1.230 [1.182, 1.287] |
+| 1 | compensated | 57.0% | 24.0 | 1 | - |
+| 1 | planner_energy | 88.5% | 21.0 | - | 1 |
+| 1 | **residual hybrid** | 57.5% | 23.9 | **0.970 [0.949, 0.991]** | 1.184 [1.130, 1.245] |
+| 1 | Track E best plain RL (5 seeds, 2M) | 66.2% | 23.2 | 1.000 [0.962, 1.033] | 1.171 [1.168, 1.254] |
+| 4 | compensated | 56.5% | 23.0 | 1 | - |
+| 4 | planner_energy | 87.0% | 19.5 | - | 1 |
+| 4 | **residual hybrid** | 57.0% | 22.9 | 0.999 [0.979, 1.017] | 1.235 [1.169, 1.306] |
+| 4 | plain RL + consistency fix (400k ckpt) | 69.5% | 22.8 | 1.035 [0.979, 1.092] | 1.259 [1.191, 1.336] |
+
+### Verdicts (pre-registered criteria, `results/i_criteria.csv`)
+- **"Glide learned" (residual hybrid): met on the letter of the test**: glide(0) - glide(4) = 3.3 deg >= 3; J ratio vs compensated 0.970 <= 0.98 with CI upper 0.991 < 1; success +0.5 points (CI -2.5 to +3.5), not lower. **Caveat that matters:** the compensated rule alone moves its glide 4.2 deg between those weights; the learned residual shifted the glide by -1.0 deg (weight 0) and -0.0 deg (weight 4). The weight-dependence of the glide is the rule's, not learned. What the residual did learn is a small heading/glide correction worth 3% J at the main weight.
+- **"Beats planner": no** at any weight (J ratio CIs 1.11-1.31, success -30 to -35 points).
+- Hybrid vs Track E plain RL (main weight): success -8.7 points (CI -13.8 to -4.3); J 1.012 (CI 0.976-1.053), not significant.
+- Ablation (consistency fix only, plain RL): glide moves 0.19 deg between weights 0 and 4: fails, as in Track H's PoC. Its success is higher than compensated (+9 / +13 points), its J is not better.
+- Hayes 2022: still not applied (no LEARNED weight-dependent glide).
+
+### What was NOT done
+- Seeds 1-2 (lost to the restart), 2M steps, residual on the planner (route choice is where the gap is), per-step glide reward (#2 in GLIDE_IDEAS), validation-map evaluation of the Track I runs beyond checkpoint selection.
+
 
 ## Track E: did Gunnarson 2021 and Mecanna 2025 help? (2026-11-29, last updated 03:15 UTC)
 Everything is on `energy_model: buoyancy` at the main weight (w_time = w_energy = 1), 2M PPO steps per run.
