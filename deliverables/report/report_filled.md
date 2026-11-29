@@ -392,7 +392,7 @@ The mean of the policy output is initialised to zero, so the untrained agent *is
 | :--- | :--- | :--- |
 | What the network outputs | The heading change and the glide angle themselves | A small correction (heading up to 15 degrees, glide up to 4 degrees) added to the action of the compensated rule |
 | Starting point | A random initial policy; its glide starts at the middle of the range (23 degrees) | The untrained agent *is* the rule (the correction starts at zero) |
-| Seeds and steps | 5 seeds, 2M steps at the main weight (Section 5.7) | Preliminary: 1 seed, 1M steps (Section 5.10). Rerun: 3 seeds, 2M steps at weights 0, 1 and 4 (Section 5.11; TBD: results not yet available) |
+| Seeds and steps | 5 seeds, 2M steps at the main weight (Section 5.7) | Preliminary: 1 seed, 1M steps (Section 5.10). Rerun: 11 runs, 2M steps (5 seeds at weight 1) (Section 5.11; TBD: results not yet available) |
 | Glide | Has a glide action and is trained on it, but ignores it (mean glide about 23 degrees, the action midpoint) | The glide is the rule's glide plus a bounded correction; the weight dependence comes from the rule |
 | Strengths | Learns everything from scratch; reaches the goal more often (67.5% ± 2.9) than the straight line (57.5%) and the compensated rule (54.5%) | Starts from a sensible behaviour; slightly better weighted cost than the rule at the main weight (preliminary result) |
 | Weaknesses | Ignores the glide; level with the straight line and the rule on the weighted objective; clearly worse than the planner | Limited by the rule; success equal to the rule's and below plain RL; still far below the planner |
@@ -443,7 +443,7 @@ The protocol was written before any test result existed (`docs/EVAL_PROTOCOL.md`
 | 6. Tuning study | six PPO variants (clip 0.1, entropy 0.005, initial std 0.37, small separate networks, shaping x10, glide gain x3); diagnostics split and discrete | 3 seeds each, 2M steps; best variant 5 seeds | variant chosen on validation 10000-10099; fresh 500000-500199 once | glide outside 22-24 degrees and return gain above the reference seed std; glide-learned criterion |
 | 7. Glide analysis | action-path check; still-water cost; signal-to-noise; discount proof of concept (0.99 vs 0.999) | proof of concept: 1 seed, 1M steps, weights 0 and 4 | validation maps only | glide change of at least 3 degrees between weights 0 and 4 |
 | 8. Residual RL, preliminary | residual RL (hybrid) at weights 0, 1, 4; plain RL with the consistency fix at weights 0 and 4 | 1 seed each, 1M steps (weight 4 ablation: 400k checkpoint) | fresh 700000-700199 once | glide-learned test; J ratio vs the rule at weight 1; beats the planner? |
-| 9. Residual RL, rerun | residual RL (hybrid) at weights 0, 1, 4 | 3 seeds, 2M steps | fresh 800000-800199 once (TBD: results not yet available) | as in study 8 |
+| 9. Residual RL, rerun | residual RL (hybrid) at weights 0, 1, 4 | 11 runs (5 seeds at weight 1), 2M steps | fresh 800000-800199 once (TBD: results not yet available) | as in study 8 |
 
 Table: Table 7. Every experiment with its configuration
 
@@ -848,9 +848,9 @@ The pre-registered "glide learned" test is **met on its letter** for the hybrid:
 
 **What I did not do:** more seeds, 2M steps, a residual on the planner (the planner's lead is mostly route choice), a per-step glide reward, and the multi-objective method of Hayes et al. [14], which I still did not apply because no weight-dependent glide was learned.
 
-## Residual RL (hybrid) rerun: three seeds, 2M steps
+## Residual RL (hybrid) rerun: 11 runs, 2M steps
 
-I reran the residual RL (hybrid) experiment with three training seeds and 2M steps at the energy weights 0, 1 and 4, to replace the preliminary one-seed result of Section 5.10, which I keep as preliminary. This section is generated from `results/i2_per_run.csv`, `i2_summary.csv`, `i2_criteria.csv` and `docs/RESIDUAL_RUNS.md`.
+I reran the residual RL (hybrid) experiment with 11 training runs of 2M steps (seeds 0-2 at the energy weights 0, 1 and 4, plus seeds 3-4 at weight 1, so five seeds at the main weight), to replace the preliminary one-seed result of Section 5.10, which I keep as preliminary. This section is generated from `results/i2_per_run.csv`, `i2_summary.csv`, `i2_criteria.csv` and `docs/RESIDUAL_RUNS.md`.
 
 **TBD.** The rerun files were not available when this document was generated; rerun `python deliverables/build_all.py` when they are added. Nothing is estimated here.
 

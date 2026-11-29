@@ -60,7 +60,7 @@ def new(title, spoken="", files="", dark=False, core=False, sec=None):
     s.notes_slide.notes_text_frame.text = note
     if sec:
         tg = s.shapes.add_textbox(Inches(6.7), Inches(0.03), Inches(6.2), Inches(0.3))
-        p = tg.text_frame.paragraphs[0]; r = p.add_run(); r.text = sec; r.font.size = Pt(12); r.font.name = BODY; r.font.color.rgb = RGBColor(0xCA, 0xDC, 0xFC) if dark else GREY
+        p = tg.text_frame.paragraphs[0]; r = p.add_run(); r.text = sec; r.font.size = Pt(14); r.font.name = BODY; r.font.color.rgb = RGBColor(0xCA, 0xDC, 0xFC) if dark else GREY
         p.alignment = PP_ALIGN.RIGHT
     s._title = title
     return s
@@ -300,7 +300,7 @@ bullets(s, 0.6, 1.4, 12.1, 5.5, [
     "What I took: the idea, applied to the current-compensated rule: residual RL (hybrid)",
     "How I implemented it: action = rule action + learned correction (heading up to 15 degrees, glide up to 4 degrees); the untrained agent is the rule; discount 0.999 with discount-consistent shaping; weights 0, 1, 4",
     "Result (preliminary, 1 seed, 1M steps): slightly better than the rule at the main weight, far below the planner; the glide's weight dependence is the rule's",
-    "What was not done yet: the rerun with 3 seeds and 2M steps is shown on a later slide; a residual on the planner was not done"], size=16, gap=7)
+    "What was not done yet: the rerun (11 runs, 2M steps) is shown on a later slide; a residual on the planner was not done"], size=16, gap=7)
 
 s = new("Papers I looked at but did not apply", "What I did not apply and why.", sec=S1, files="docs/WHAT_EACH_PAPER_DID.md; results/e_glide_criterion.csv.")
 bullets(s, 0.6, 1.4, 12.1, 5.5, [
@@ -407,9 +407,9 @@ bullets(s, 0.6, 1.4, 6.4, 5.5, [
     "Derived: E_0 = 29.4 kJ per cycle from a calibration curve read off a figure in Yang et al. (reading error about 0.005 m/J)",
     "Assumed: pump share 0.7, net buoyancy 4 N, turning cost 0, surface time inside E_fix, depth-averaged currents",
     "Checks: Leonard & Graver Table II within 1.6%; reference cycle 5.66 h vs 5.6 h; Petrel-L cycle within about 4 to 9%",
-    "Energy per km is 10.7% below the calibration figure at the nominal glide (that figure was fitted, so not independent)"], size=15, gap=5, lock=True)
+    "Energy per km is 10.7% below the calibration figure at the nominal glide (that figure was fitted, so not independent)"], size=17, gap=7, lock=True)
 bullets(s, 7.2, 1.4, 5.7, 5.5, ["Sensitivity: the steep-versus-shallow trade-off survives changes of the polar, calibration speed, depth and pump share", "It shrinks with hotel load (about +20% at 1 W, +8% at 2 W) and vanishes at 3.5 W",
-        "So the hotel load of 0.5 W is an assumption that matters", "This is a check against numbers in two papers, not a validation against a real glider"], size=15, gap=6, lock=True)
+        "So the hotel load of 0.5 W is an assumption that matters", "This is a check against numbers in two papers, not a validation against a real glider"], size=17, gap=8, lock=True)
 
 s = new("Environment: observation and action", "What the controller sees and what it chooses.", sec=S2, files="Code: src/glider_rl/env.py (docstring). Report Table of the observation vector.")
 rows = [["Entries", "Content", "Size"], ["0-1", "distance to goal / domain size and / initial distance", "2"], ["2-3", "sin and cos of heading relative to the goal direction", "2"], ["4-5", "local current (along, across goal direction) / V", "2"],
@@ -464,7 +464,7 @@ s = new("Two kinds of RL in this work", "I use two kinds of RL and name them eve
 rows = [["", "Plain RL (PPO)", "Residual RL (hybrid)"],
         ["Network outputs", "heading change and glide angle itself", "a small correction added to the compensated rule"],
         ["Starts from", "random policy; glide at the 23-degree midpoint", "the rule itself (correction starts at zero)"],
-        ["Seeds and steps", "5 seeds, 2M steps (main weight)", "preliminary 1 seed, 1M steps; rerun 3 seeds, 2M"],
+        ["Seeds and steps", "5 seeds, 2M steps (main weight)", "preliminary 1 seed, 1M steps; rerun 11 runs, 2M"],
         ["Glide", "has a glide action, trained on it, ignores it", "rule's glide plus a bounded correction (+-4 degrees)"],
         ["Strength", "learns from scratch; beats the rule on success", "starts sensible; small gain over the rule on cost"],
         ["Weakness", "ignores the glide; far below the planner", "limited by the rule; far below the planner"]]
@@ -516,11 +516,11 @@ rows = [["Study", "Variants", "Seeds, steps", "Maps"],
         ["3 First model: extra", "6M steps; stable variant", "5 seeds", "confirm 200000-200199"],
         ["4 Buoyancy study", "all controllers, weights 0-16", "17 runs, 2M", "fresh 400000-400199"],
         ["5 Observation study", "(a) goal, (b) + current, (c) full", "3 seeds, 2M", "fresh 500000-500199"],
-        ["6 Tuning study", "6 PPO variants; diagnostics", "3 seeds, 2M; best 5", "validation; fresh 500000-"],
+        ["6 Tuning study", "6 PPO variants; diagnostics", "3 seeds, 2M; best 5", "validation; fresh 500000-500199"],
         ["7 Glide analysis", "action path, noise, discount", "1 seed, 1M", "validation only"],
         ["8 Residual RL, preliminary", "weights 0, 1, 4; ablation", "1 seed, 1M", "fresh 700000-700199"],
-        ["9 Residual RL, rerun", "weights 0, 1, 4", "3 seeds, 2M", "fresh 800000-800199"]]
-table(s, rows, 0.6, 1.4, [3.3, 4.0, 2.4, 2.4], size=14, rowh=0.5, left_cols=4)
+        ["9 Residual RL, rerun", "weights 0, 1, 4", "11 runs (5 seeds at weight 1), 2M", "fresh 800000-800199"]]
+table(s, rows, 0.4, 1.4, [3.0, 3.8, 2.3, 3.4], size=14, rowh=0.52, left_cols=4)
 
 # ================= Section 5
 s = new("Results: the planner wins by about 20 points", f"On 200 fresh maps, evaluated once, the planner with the same information reaches {N['E_PL_S']}; plain RL {N['E_BEST']} with 5 seeds; straight {N['E_ST_S']}; compensated {N['E_CO_S']}. On the weighted objective plain RL is level with straight and compensated and clearly worse than the planner. This is a negative result.", sec=S5, core=True,
@@ -599,11 +599,11 @@ else:
         "Caveat: one seed and 1M steps, because a restart killed the other seeds; Hayes 2022 still not applied"], size=14, gap=4)
 
 # residual rerun
-s = new("Residual RL (hybrid) rerun: three seeds, 2M steps", "I reran the residual RL hybrid with three seeds and 2 million steps at weights 0, 1 and 4. The slide shows one row per run with a plain-language note, read from the result files; the earlier one-seed result stays as preliminary. I claim glide learning only if the criteria file says so and the learned shift of the glide is not negligible.", sec=S5,
+s = new("Residual RL (hybrid) rerun: 11 runs, 2M steps", "I reran the residual RL hybrid with 11 runs of 2 million steps: seeds 0-2 at weights 0, 1 and 4, plus seeds 3-4 at weight 1, so 5 seeds at the main weight. The slide shows one row per run with a plain-language note, read from the result files; the earlier one-seed result stays as preliminary. I claim glide learning only if the criteria file says so and the learned shift of the glide is not negligible.", sec=S5,
         files="results/i2_per_run.csv, i2_summary.csv, i2_criteria.csv, docs/RESIDUAL_RUNS.md. Report Section 5.11.")
 pr_ = csv("i2_per_run.csv")
 if pr_ is None:
-    bullets(s, 0.6, 1.4, 12.1, 5.0, ["TBD: the rerun results are not available yet", "Plan: 3 training seeds and 2M steps at energy weights 0, 1 and 4, evaluated once on fresh maps 800000-800199",
+    bullets(s, 0.6, 1.4, 12.1, 5.0, ["TBD: the rerun results are not available yet", "Plan: 11 runs of 2M steps (seeds 0-2 at weights 0, 1 and 4; seeds 3-4 at weight 1), evaluated once on fresh maps 800000-800199",
             "The result will be a table with one row per run and a one-line plain-language note for each", "I will claim glide learning only if the criteria say so and the learned shift of the glide is not negligible", "The earlier one-seed, 1M-step result stays as preliminary"], size=16)
 else:
     doc_ = BR.gtext("docs/RESIDUAL_RUNS.md")
@@ -672,7 +672,7 @@ bullets(s, 0.6, 4.5, 12.1, 2.4, ["A field never seen in training: a time-varying
 s = new("Appendix A3: my first (legacy) energy model", "Appendix.", "results/summary.csv, summary_all.csv.")
 lt = BR.t_legacy().split("\n\n")[0].splitlines()
 rows = [[c.strip() for c in l.strip("|").split("|")] for i_, l in enumerate(lt) if i_ != 1]
-table(s, rows, 0.6, 1.35, [3.3, 3.2, 1.2, 1.4, 1.5, 1.5], size=13, rowh=0.55)
+table(s, rows, 0.6, 1.35, [3.3, 3.2, 1.2, 1.4, 1.5, 1.5], size=14, rowh=0.55)
 bullets(s, 0.6, 4.7, 12.1, 2.3, ["Constant speed 0.3 m/s; energy = hotel power x time + a turning term; 200 test maps and 200 confirmatory maps", "Plain RL (PPO) beat the straight line on success but not the planner; the same ordering as in the later model",
         "Energy simply tracked time, so there was no real trade-off; this is why I replaced the model", "The stable variant (learning-rate decay and KL limit) was designed after the test result, so its first number is exploratory"], size=14, gap=4)
 

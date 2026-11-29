@@ -51,3 +51,9 @@ Method: rendered the .pptx and the report PDF with LibreOffice, converted to ima
 - Defect found and fixed: inline equation symbols (J, w_e) in dark table header cells were invisible (black on navy). Header cells now use plain text; checked tables 11, 13, 21, 25 and 26.
 - Slides 1-36 and pages 1-24 were rebuilt with the same layout and the fix touches only table header text; the layout did not change.
 - To repeat after the final results arrive: every slide and page with the residual rerun tables or figures.
+
+## Fixes requested after the full-deck check
+- "Every experiment" slide: the tuning-study Maps cell now reads "validation; fresh 500000-500199" and the columns are wider; no cell is truncated (re-rendered and viewed).
+- Rerun wording (slide, report Section 5.11 and Table 7, study guide texts): now "11 runs, 2M steps (seeds 0-2 at weights 0, 1, 4, plus seeds 3-4 at weight 1, so 5 seeds at the main weight), fresh maps 800000-800199". This is the design as told to me; the generator still prints TBD for every result until the i2 files exist.
+- Text sizes: slide section tags and the appendix table raised to 14 pt; the energy "parameters and sanity checks" slide raised to 17 pt. Body text is at least 14 pt everywhere; the smallest text is 14 pt.
+- Still to do when the rerun files land: fill the rerun slide and table from the files, update the preliminary and conclusion slides with the five-seed main-weight result and the rule-driven-glide caveat if it still holds, then redo the visual check of those slides and pages.
