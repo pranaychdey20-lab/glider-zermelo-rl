@@ -28,7 +28,7 @@ No. On the final fresh maps (500000 to 500199) with the same information (the 11
 
 **7. Did plain RL (PPO) beat anything?**
 
-My tuned plain RL (PPO) beat straight-line (57.5%) and the compensated heuristic (54.5%) on success (67.5% ± 2.9), but it uses more energy, so on the weighted objective it is not significantly different from either (report Table 14). On my earlier split straight-line was better on the objective (ratio 1.04 (CI 1.02 to 1.06)).
+My tuned plain RL (PPO) beat straight-line (57.5%) and the compensated heuristic (54.5%) on success (67.5% ± 2.9), but it uses more energy, so on the weighted objective it is not significantly different from either (see the report table of pre-registered comparisons). On my earlier split straight-line was better on the objective (ratio 1.04 (CI 1.02 to 1.06)).
 
 **8. Is the comparison fair?**
 

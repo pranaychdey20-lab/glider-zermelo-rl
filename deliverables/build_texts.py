@@ -34,7 +34,7 @@ QA = [
 ("What is the energy model, and is it real?", "A cycle-averaged buoyancy-pump model: steady-glide speed from Leonard and Graver, cycle energy as hotel power times time plus fixed plus pump energy (structure from Yang et al.). Parts are sourced, parts are assumed (pump share, net buoyancy, turning cost). I checked it against numbers in two papers, not against a real glider."),
 ("Why did you replace your first energy model?", "My first (legacy) model had energy about equal to hotel power times time, so energy tracked time and there was no real trade-off. The buoyancy model makes a steeper glide faster but costlier per kilometre."),
 ("Did plain RL (PPO) beat the planner?", f"No. On the final fresh maps (500000 to 500199) with the same information (the 11x11 coarse map), the energy-aware planner had {N['E_PL_S']} success vs {N['E_BEST']} for my best tuned plain RL (PPO) (5 seeds); success difference -{N['E_PL_DS']} points; objective ratio plain RL (PPO)/planner {N['E_PL_J']}. On my earlier split: planner {N['PL_SUCC']} vs plain RL (PPO) {N['RL_SUCC']}."),
-("Did plain RL (PPO) beat anything?", f"My tuned plain RL (PPO) beat straight-line ({N['E_ST_S']}) and the compensated heuristic ({N['E_CO_S']}) on success ({N['E_BEST']}), but it uses more energy, so on the weighted objective it is not significantly different from either (report Table 14). On my earlier split straight-line was better on the objective (ratio {J('straight')})."),
+("Did plain RL (PPO) beat anything?", f"My tuned plain RL (PPO) beat straight-line ({N['E_ST_S']}) and the compensated heuristic ({N['E_CO_S']}) on success ({N['E_BEST']}), but it uses more energy, so on the weighted objective it is not significantly different from either (see the report table of pre-registered comparisons). On my earlier split straight-line was better on the objective (ratio {J('straight')})."),
 ("Is the comparison fair?", "plain RL (PPO) and the planner see the same 11x11 coarse map and local current, the planner chooses glide from the same five levels with the same energy model, all on the same maps with the same dynamics. A separate, labelled experiment lets the planner use the true field."),
 ("Why did plain RL (PPO) fail?", f"Its mean glide stayed {N['GL_RL_MIN']} to {N['GL_RL_MAX']} degrees at every weight (the action-range midpoint is 23.0) and validation success plateaued at once. Six tuning configurations (weak glide signal, action scaling, untuned PPO) did not move the glide (mean glide {N['E_GL_MIN']} to {N['E_GL_MAX']} degrees), and two diagnostics failed my glide-learned criterion (glide changed {N['E_D_SPLIT']} and {N['E_D_DISC']} degrees between weights 0 and 4, needs 3). A closer look: {GLIDE_NUANCE}"),
 ("Is more training the answer?", "Not by itself: with my first model a 6M-step run did worse than 2M steps because PPO became unstable; learning-rate decay and a KL limit helped modestly. Longer training in the buoyancy model was not tried."),
@@ -145,3 +145,49 @@ guide += """## 8. Glossary
 """
 (DEL / "STUDY_GUIDE.md").write_text(guide)
 print("wrote talk_60s.md, QA_prep.md, STUDY_GUIDE.md")
+
+# ------------------------------------------------------------------ COVERAGE.md: report section -> slides
+from pptx import Presentation as _P
+import re as _re
+_pp = _P(str(DEL / "Presentation.pptx"))
+_slides = [(i + 1, s.shapes.title.text_frame.text) for i, s in enumerate(_pp.slides)]
+COV = [  # (report section, keywords in slide titles)
+    ("1.1 Project objectives", ["Project objectives", "Scope and evaluation", "The problem in numbers"]),
+    ("1.2 Literature review (papers, what each contributed, gap)", ["Literature review", "Paper 1", "Paper 2", "Paper 3", "Paper 4", "did not apply", "did differently"]),
+    ("1.3 Theoretical background", ["Theoretical background"]),
+    ("2.1-2.2 Domain, stream-function currents, divergence check", ["whole system", "Currents: stream", "Current families"]),
+    ("2.3 Glider kinematics and RK2, crab heading", ["kinematics"]),
+    ("2.4 Energy model (legacy, glide polar, cycle energy, trade-off)", ["Energy model 1", "Energy model 2", "Energy model 3"]),
+    ("2.5 Sourced and assumed parameters, sanity checks", ["parameters and sanity"]),
+    ("2.6-2.9 Reward, observation, action, environment step", ["observation and action", "reward, shaping"]),
+    ("3 Control strategy: straight line, compensated rule, planner", ["Control loop", "Controllers 1 and 2", "Controller 3"]),
+    ("3.4-3.6 PPO, two kinds of RL, residual composition, observation study", ["PPO: objective", "Two kinds of RL", "Residual RL: how", "Training recipe"]),
+    ("4.1-4.2 Implementation and evaluation protocol", ["Evaluation protocol"]),
+    ("4.3-4.5 Statistics, experiments, parameters", ["Statistics", "Every experiment"]),
+    ("5.1 Headline comparison; 5.2 held-out double gyre (first split)", ["Results: the planner", "Appendix A1", "Appendix A2"]),
+    ("5.3 Time-energy trade-off", ["Time-energy trade-off: real"]),
+    ("5.4 Glide-control diagnosis", ["never used the glide"]),
+    ("5.5 First model (legacy) results", ["Appendix A3", "Energy model 1"]),
+    ("5.6 Sanity checks of the buoyancy model", ["Appendix A4", "parameters and sanity"]),
+    ("5.7 Observation study and tuning", ["Observation study:", "never used the glide", "Training recipe"]),
+    ("5.8 Results of every training run", ["Results: the planner", "Observation study:", "Every experiment"]),
+    ("5.9 A closer look at why the glide is not learned", ["closer look"]),
+    ("5.10-5.11 Residual RL (preliminary, rerun)", ["Preliminary: residual", "rerun"]),
+    ("5.12 Demonstrations", ["Demo: plain", "Demo: residual"]),
+    ("5.13 Discussion", ["Conclusion"]),
+    ("6 Conclusion, 6.1 Limitations, 6.2 Future work", ["Conclusion", "Limitations", "Future work"]),
+    ("7 References", ["References"]),
+]
+lines = ["# Coverage: report sections and the slides that cover them", "", "Generated by build_texts.py from the slide titles. Each slide carries a section tag in its top-right corner; the sections follow the report's seven sections.", "",
+         "| Report section | Slides |", "| --- | --- |"]
+missing = []
+for sec, keys in COV:
+    hit = [f"{n} ({t})" for n, t in _slides if any(k.lower() in t.lower() for k in keys)]
+    if not hit: missing.append(sec)
+    lines.append(f"| {sec} | {'; '.join(hit) if hit else 'NO SLIDE'} |")
+lines += ["", "Report content with no slide: " + ("; ".join(missing) if missing else "none."), "", "Slides per section tag:", ""]
+for tag in ["1 Introduction", "2 Mathematical", "3 Control", "4 Methodology", "5 Results", "6 Conclusion", "7 References"]:
+    ns = [str(i + 1) for i, s in enumerate(_pp.slides) if any(sh.has_text_frame and sh.text_frame.text.startswith(tag) for sh in s.shapes)]
+    lines.append(f"- {tag}: slides {', '.join(ns)}")
+(DEL / "COVERAGE.md").write_text("\n".join(lines) + "\n")
+print("wrote COVERAGE.md; missing:", missing)

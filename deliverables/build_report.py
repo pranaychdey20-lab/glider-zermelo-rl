@@ -68,6 +68,20 @@ NAMES = {"LG": "Leonard & Graver 2001", "YANG": "Yang et al. 2022", "GUN": "Gunn
          "BRA": "Braghin et al. 2026", "JING": "Jing et al. 2025", "ZHANG": "Zhang et al. 2025", "DARV": "Darvariu et al. 2026",
          "RC": "Rudnick & Cole 2011", "PARF": "Parfenyev 2026", "HAYES": "Hayes et al. 2022", "PPO": "Schulman et al. 2017", "SB3": "Raffin et al. 2021", "AGW": "Agarwal et al. 2021"}
 
+def t_obs():
+    rows = [["Entries", "Content", "Size"],
+            ["0-1", "distance to goal divided by the domain size and by the initial distance $d_0$", "2"],
+            ["2-3", "$\\sin$ and $\\cos$ of the heading relative to the goal direction", "2"],
+            ["4-5", "local current (along, across the goal direction) divided by $V$", "2"],
+            ["6-55", "$5\\times5$ patch of currents at 2 km spacing, goal-aligned axes", "50"],
+            ["56", "elapsed time divided by the episode limit", "1"],
+            ["57", "energy used divided by its maximum possible value", "1"],
+            ["58-59", "position divided by the domain size (shows the walls)", "2"],
+            ["60-61", "$\\sin$ and $\\cos$ of the goal bearing", "2"],
+            ["62", "last glide setting (buoyancy model)", "1"],
+            ["63-304", "$11\\times11$ coarse current map (u, v) at 5 km spacing", "242"]]
+    return md_table(rows, ["l", "l", "r"])
+
 def t_papers():
     tab = [["Paper", "What it did", "What this project took from it", "How it was read"]]
     for k, a, c, d in PAPER_ROWS:
@@ -322,7 +336,7 @@ def t_tracke():
         "**Final comparison on the fresh maps.**\n\n" + e_final_table() + "\n\n" + cap("Final results on the fresh maps 500000-500199 (main weight)")[1] + f"\n\nTime and energy are means on the {N['E_NCOMMON']} maps every method solves; energy/straight is the per-map ratio on maps both solve; plain RL (PPO) is mean ± std over training seeds (best tuned: 5 seeds; others 3).",
         "**Observation study (Gunnarson).** " + f"Flow-blind {N['E_A']}, with the local current {N['E_B']}, full observation {N['E_C']}. The ordering is the same as in [@GUN] (flow information helps reaching the goal), but the steps are small compared with their 39% to 99.9%. Adding the local current to the flow-blind agent raises success by {N['E_BA']} points, but the paired objective $J$ is slightly worse ($J$ ratio {N['E_BA_J']}); it also uses more energy (energy/straight {N['E_B_ER']} vs {N['E_A_ER']}). Full vs local current: success +{N['E_CB']} points, $J$ ratio {N['E_CB_J']} (no significant difference on $J$). Probable reasons for the weaker effect, **not tested**: currents exceed the glider speed only in parts of my maps, my steps last 10 minutes, and walls end episodes.",
         "**Tuning (Mecanna).** Six configurations were tried on validation maps; the table lists them with the pre-registered test: a hypothesis about the glide is supported only if the validation glide moves outside 22 to 24 degrees *and* the return gain exceeds the reference's seed std.\n\n" + e_tuning() + "\n\n" + cap("Tuning configurations on validation maps and the pre-registered hypothesis test")[1],
-        f"No configuration moved the glide: every mean glide is between {N['E_GL_MIN']} and {N['E_GL_MAX']} degrees (action midpoint 23.0). The best configuration (`tune_std`, initial action std 0.37) gains {N['E_STD_GAIN']} validation return, less than the reference's seed std of {N['E_REF_STD']}. **None of my three earlier hypotheses was confirmed by these small fixes**: H1 weak glide signal (`shape10`), H2 action scaling (`gain3`, `std`), H3 untuned PPO (`clip01`, `ent`, `mecanna`). These tests argue against a quick hyper-parameter fix, but they do not settle the question: Section 5.8 shows why the situation is more nuanced (at the main weight there is little to gain from the glide, and the learning signal is noisy). Longer training and other algorithms were not tried.",
+        f"No configuration moved the glide: every mean glide is between {N['E_GL_MIN']} and {N['E_GL_MAX']} degrees (action midpoint 23.0). The best configuration (`tune_std`, initial action std 0.37) gains {N['E_STD_GAIN']} validation return, less than the reference's seed std of {N['E_REF_STD']}. **None of my three earlier hypotheses was confirmed by these small fixes**: H1 weak glide signal (`shape10`), H2 action scaling (`gain3`, `std`), H3 untuned PPO (`clip01`, `ent`, `mecanna`). These tests argue against a quick hyper-parameter fix, but they do not settle the question: Section 5.9 shows why the situation is more nuanced (at the main weight there is little to gain from the glide, and the learning signal is noisy). Longer training and other algorithms were not tried.",
         "**Pre-registered verdicts on the fresh maps.**\n\n" + e_verdicts() + "\n\n" + cap("Pre-registered comparisons on paired maps")[1],
         f"The best tuned plain RL (PPO) (success {N['E_BEST']}) is better than the untuned full-observation agent on the objective ($J$ ratio {N['E_TUNED_J']}), but it is still worse than the energy-aware planner with the same information (success {N['E_PL_DS']} points, $J$ ratio {N['E_PL_J']}) and not significantly different from straight-line or the compensated heuristic on $J$. The time-optimal planner also beats it.",
         "**Glide diagnostics and the glide-learned criterion.** Two extra diagnostics were pre-registered. `split`: Plain RL (PPO) controls only the glide, the heading comes from the compensated rule. `discrete`: 13 heading levels times the planner's 5 glide levels. A pre-registered test, \"glide learned\", asks whether the mean glide changes by at least 3 degrees between energy weights 0 and 4 and the objective is no worse than the compensated rule.\n\n" + e_criterion() + "\n\n" + cap("Glide-learned criterion (Hayes gate)")[1] +
@@ -371,7 +385,7 @@ def t_glide2():
                 d = abs(b4.iloc[0].glide_mean_deg - a.iloc[0].glide_mean_deg)
                 tab.append([f(g, 3), f(a.iloc[0].glide_mean_deg, 2), f(b4.iloc[0].glide_mean_deg, 2), f(d, 2), "met" if d >= 3 else "not met"])
         out.append(md_table(tab) + "\n\n" + cap("Proof of concept: does fixing the discount make PPO use the glide? (glide-only mode, one seed, 1M steps, validation maps)")[1])
-    out.append("**What this means.** I found no bug; the glide matters little at the main weight; the learning signal for it is very noisy; and the discount mismatch is real but not sufficient. The ranked ideas in the write-up put a hybrid first: **residual RL on the current-compensated rule** [@JOH], where the rule supplies a sensible state-dependent glide and the policy only learns a correction, followed by a discount-consistent reward and judging the glide at weights 0 and 4. A per-step glide cost would be a labelled ablation only. I tested none of these except the discount in this section; the first is Section 5.9.")
+    out.append("**What this means.** I found no bug; the glide matters little at the main weight; the learning signal for it is very noisy; and the discount mismatch is real but not sufficient. The ranked ideas in the write-up put a hybrid first: **residual RL on the current-compensated rule** [@JOH], where the rule supplies a sensible state-dependent glide and the policy only learns a correction, followed by a discount-consistent reward and judging the glide at weights 0 and 4. A per-step glide cost would be a labelled ablation only. I tested none of these except the discount in this section; the first is Section 5.10.")
     return "\n\n".join(out)
 
 class I:
@@ -414,7 +428,7 @@ def i_crit_table():
 
 def t_resid():
     head = ("Residual RL [@JOH] is a **hybrid** controller, not plain RL (PPO) from scratch: a hand-written rule (here the current-compensated rule) proposes the heading change and the glide, and a learned policy adds a bounded correction "
-            "(heading up to 15 degrees per step, glide up to 4 degrees), with the policy initialised so that the untrained agent *is* the rule. It was the first idea in the ranking of Section 5.8. I combined it with the discount-consistency fix "
+            "(heading up to 15 degrees per step, glide up to 4 degrees), with the policy initialised so that the untrained agent *is* the rule. It was the first idea in the ranking of Section 5.9. I combined it with the discount-consistency fix "
             "($\\gamma=0.999$ and discount-consistent potential shaping) and trained it at the three weights 0, 1 and 4. This section is generated from `results/i_*.csv` and `docs/WHAT_EACH_PAPER_DID.md`.")
     if iq.s is None or iq.c is None:
         return head + "\n\n**TBD.** The residual-RL result files (`results/i_*.csv`) were not available when this document was generated. Rerun `python deliverables/build_all.py` after they are added; nothing is estimated here."
@@ -427,7 +441,7 @@ def t_resid():
         "**Results.**\n\n" + i_main_table() + "\n\n" + cap("Residual hybrid against the rule, the planner and plain RL on fresh maps 700000-700199 (one seed)")[1],
         f"**At the main weight the hybrid beats the compensated rule on the weighted cost** ($J$ ratio {f(hc.J_ratio_mean,3)}, CI {f(hc.J_ratio_ci_lo,3)} to {f(hc.J_ratio_ci_hi,3)}) with equal success ({pct(hs.success_mean)} vs {pct(cs.success_mean)}). **It still loses clearly to the energy-aware planner** ($J$ ratio {f(pl.J_ratio_mean,3)}, CI {f(pl.J_ratio_ci_lo,3)} to {f(pl.J_ratio_ci_hi,3)}; success {f(pl.success_diff*100,1)} points), and its success is {f(abs(prl.success_diff)*100,1)} points lower than the best plain RL (PPO) from Section 5.7 (its $J$ is not significantly different: ratio {f(prl.J_ratio_mean,3)}, CI {f(prl.J_ratio_ci_lo,3)} to {f(prl.J_ratio_ci_hi,3)}). It does not beat the planner at any weight.",
         "**Pre-registered criteria.**\n\n" + i_crit_table() + "\n\n" + cap("Glide-learned test and planner comparison for the residual hybrid and the plain-RL ablation")[1],
-        f"The pre-registered \"glide learned\" test is **met on its letter** for the hybrid: the glide differs by {f(h.glide_diff_deg,1)} degrees between weights 0 and 4 (at least 3 needed), the objective is better than the rule's and success is not lower. **But I do not claim that plain RL (PPO) learned the glide control.** The compensated rule alone already moves its glide by {f(h.compensated_glide_diff_deg,1)} degrees between those weights, and the learned residual shifts the glide by only {f(h.residual_glide_shift_r0_deg,1)} and {f(h.residual_glide_shift_r4_deg,1)} degrees at weights 0 and 4. The weight dependence therefore comes from the rule, not from learning. The ablation with only the consistency fix (plain RL) moved the glide by {f(ab.glide_diff_deg,2)} degrees, so it fails the test, as the proof of concept in Section 5.8 did.",
+        f"The pre-registered \"glide learned\" test is **met on its letter** for the hybrid: the glide differs by {f(h.glide_diff_deg,1)} degrees between weights 0 and 4 (at least 3 needed), the objective is better than the rule's and success is not lower. **But I do not claim that plain RL (PPO) learned the glide control.** The compensated rule alone already moves its glide by {f(h.compensated_glide_diff_deg,1)} degrees between those weights, and the learned residual shifts the glide by only {f(h.residual_glide_shift_r0_deg,1)} and {f(h.residual_glide_shift_r4_deg,1)} degrees at weights 0 and 4. The weight dependence therefore comes from the rule, not from learning. The ablation with only the consistency fix (plain RL) moved the glide by {f(ab.glide_diff_deg,2)} degrees, so it fails the test, as the proof of concept in Section 5.9 did.",
         "**What I did not do:** more seeds, 2M steps, a residual on the planner (the planner's lead is mostly route choice), a per-step glide reward, and the multi-objective method of Hayes et al. [@HAYES], which I still did not apply because no weight-dependent glide was learned."]
     return "\n\n".join(out)
 
@@ -440,7 +454,7 @@ def t_rlkinds():
     tab = [["", "Plain RL (PPO)", "Residual RL (hybrid)"],
            ["What the network outputs", "The heading change and the glide angle themselves", "A small correction (heading up to 15 degrees, glide up to 4 degrees) added to the action of the compensated rule"],
            ["Starting point", "A random initial policy; its glide starts at the middle of the range (23 degrees)", "The untrained agent *is* the rule (the correction starts at zero)"],
-           ["Seeds and steps", "5 seeds, 2M steps at the main weight (Section 5.7)", f"Preliminary: 1 seed, 1M steps (Section 5.9). Rerun: 3 seeds, 2M steps at weights 0, 1 and 4 (Section 5.10; {i2_status()})"],
+           ["Seeds and steps", "5 seeds, 2M steps at the main weight (Section 5.7)", f"Preliminary: 1 seed, 1M steps (Section 5.10). Rerun: 3 seeds, 2M steps at weights 0, 1 and 4 (Section 5.11; {i2_status()})"],
            ["Glide", "Has a glide action and is trained on it, but ignores it (mean glide about 23 degrees, the action midpoint)", "The glide is the rule's glide plus a bounded correction; the weight dependence comes from the rule"],
            ["Strengths", f"Learns everything from scratch; reaches the goal more often ({N['E_BEST']}) than the straight line ({N['E_ST_S']}) and the compensated rule ({N['E_CO_S']})", "Starts from a sensible behaviour; slightly better weighted cost than the rule at the main weight (preliminary result)"],
            ["Weaknesses", "Ignores the glide; level with the straight line and the rule on the weighted objective; clearly worse than the planner", "Limited by the rule; success equal to the rule's and below plain RL; still far below the planner"]]
@@ -461,7 +475,7 @@ def note_for(doc, key):
 
 def t_resid2():
     pr, sm, cr = csv("i2_per_run.csv"), csv("i2_summary.csv"), csv("i2_criteria.csv")
-    head = ("I reran the residual RL (hybrid) experiment with three training seeds and 2M steps at the energy weights 0, 1 and 4, to replace the preliminary one-seed result of Section 5.9, which I keep as preliminary. "
+    head = ("I reran the residual RL (hybrid) experiment with three training seeds and 2M steps at the energy weights 0, 1 and 4, to replace the preliminary one-seed result of Section 5.10, which I keep as preliminary. "
             "This section is generated from `results/i2_per_run.csv`, `i2_summary.csv`, `i2_criteria.csv` and `docs/RESIDUAL_RUNS.md`.")
     if pr is None:
         return head + "\n\n**TBD.** The rerun files were not available when this document was generated; rerun `python deliverables/build_all.py` when they are added. Nothing is estimated here."
@@ -478,6 +492,72 @@ def t_resid2():
         shift = [c for c in cr.columns if re.search(r"shift|compensated", c, re.I)]
         out.append("I claim that the hybrid learned the glide control only if the criteria file says the glide-learned test is met **and** the residual-shift caveat does not undo it: the rule alone already moves the glide between weights, so what counts is how much the *learned* correction shifts it" + (f" (columns {', '.join('`'+c+'`' for c in shift)} above)." if shift else ".") + " I do not claim more than the file shows.")
     return "\n\n".join(out)
+
+
+def t_perseed():
+    rows = [["Study", "Run", "Fresh split", "Maps", "Success", "Mean glide [deg]"]]
+    ev = RES / "eval"
+    def add(study, split, df):
+        for run, g in df.groupby("run"):
+            rows.append([study, str(run), split, str(len(g)), pct(g.success.mean()), f(g.glide_mean_deg.mean(), 1) if "glide_mean_deg" in g.columns else "-"])
+    if (ev / "b_main_rl.csv").exists():
+        add("Plain RL (PPO), buoyancy study", "400000-400199", pd.read_csv(ev / "b_main_rl.csv"))
+    for pat, study in (("e_fresh_best_*.csv", "Plain RL (PPO), best tuned"), ("e_fresh_e_obs_a_goal_*.csv", "Plain RL (PPO), (a) flow-blind"), ("e_fresh_e_obs_b_goalcur_*.csv", "Plain RL (PPO), (b) + local current"),
+                       ("e_fresh_e_obs_c_full_*.csv", "Plain RL (PPO), (c) full"), ("e_fresh_e_diag_split_*.csv", "Diagnostic split"), ("e_fresh_e_diag_discrete_*.csv", "Diagnostic discrete")):
+        for fp in sorted(ev.glob(pat)):
+            add(study, "500000-500199", pd.read_csv(fp))
+    for fp in sorted(ev.glob("i_fresh3_i_*.csv")):
+        d = pd.read_csv(fp); add("Residual RL (hybrid)" if "_res_" in fp.name else "Plain RL (PPO), consistency fix only", "700000-700199", d)
+    if len(rows) == 1: return TBD
+    return md_table(rows, ["l", "l", "l", "r", "r", "r"])
+
+def t_sens():
+    d = b.sens
+    if d is None: return TBD
+    tab = [["Case", "Glide range [deg]", "Speed range [m/s]", "kJ/km at low / nominal / high", "Speed gain, steep vs shallow [%]", "Energy gain [%]", "Trade-off holds?"]]
+    for r in d.itertuples():
+        if pd.isna(r.gamma_lo_deg):
+            tab.append([str(r.case), "-", "-", "-", "-", "-", str(r.trade_off)]); continue
+        tab.append([str(r.case), f"{f(r.gamma_lo_deg,1)} to {f(r.gamma_hi_deg,1)}", f"{f(r.v_h_lo,3)} to {f(r.v_h_hi,3)}", f"{f(r.kJ_per_km_lo,1)} / {f(r.kJ_per_km_nom,1)} / {f(r.kJ_per_km_hi,1)}",
+                    f(r.speed_gain_hi_vs_lo_pct, 0), f(r.energy_per_km_gain_hi_vs_lo_pct, 0), str(r.trade_off)])
+    return md_table(tab, ["l", "r", "r", "r", "r", "r", "l"])
+
+def t_experiments():
+    rows = [["Study", "Variants", "Seeds, steps, weights", "Maps and selection rule", "Criteria"],
+            ["1. First model: baselines", "straight, planner (time, energy-aware), plain RL (PPO), random", "plain RL: 5 seeds, 2M steps, weight 1 (legacy energy model)", "test 100000-100199; final model", "success, time, energy; bootstrap CI"],
+            ["2. First model: Pareto, ablations, robustness", "energy-weight sweep; no current observation; no energy term; one fixed training map; observation noise 0.05-0.3 m/s", "3 seeds each, 2M steps; ratios 0, 0.25, 1, 4, 16", "test 100000-100199", "trade-off in time and energy; effect of each ablation"],
+            ["3. First model: extra runs", "6M steps; stable variant (learning-rate decay, target KL 0.02)", "5 seeds each", "test and confirmatory 200000-200199 (pre-registered)", "success, energy ratio vs straight line and planner"],
+            ["4. Buoyancy study", "straight, compensated, planners (time, energy-aware, privileged), plain RL (PPO) at weights 0, 0.25, 1, 4, 16", "17 runs: 5 seeds at weight 1, 3 seeds at each other weight; 2M steps", "fresh 400000-400199 and double gyre; best validation checkpoint", "pre-registered: J ratio and success difference; trade-off test"],
+            ["5. Observation study", "plain RL (PPO) with (a) goal only, (b) + local current, (c) full observation", "3 seeds each, 2M steps, weight 1", "fresh 500000-500199; best validation checkpoint", "success difference and J ratio per pair"],
+            ["6. Tuning study", "six PPO variants (clip 0.1, entropy 0.005, initial std 0.37, small separate networks, shaping x10, glide gain x3); diagnostics split and discrete", "3 seeds each, 2M steps; best variant 5 seeds", "variant chosen on validation 10000-10099; fresh 500000-500199 once", "glide outside 22-24 degrees and return gain above the reference seed std; glide-learned criterion"],
+            ["7. Glide analysis", "action-path check; still-water cost; signal-to-noise; discount proof of concept (0.99 vs 0.999)", "proof of concept: 1 seed, 1M steps, weights 0 and 4", "validation maps only", "glide change of at least 3 degrees between weights 0 and 4"],
+            ["8. Residual RL, preliminary", "residual RL (hybrid) at weights 0, 1, 4; plain RL with the consistency fix at weights 0 and 4", "1 seed each, 1M steps (weight 4 ablation: 400k checkpoint)", "fresh 700000-700199 once", "glide-learned test; J ratio vs the rule at weight 1; beats the planner?"],
+            ["9. Residual RL, rerun", "residual RL (hybrid) at weights 0, 1, 4", "3 seeds, 2M steps", "fresh 800000-800199 once (" + i2_status() + ")", "as in study 8"]]
+    return md_table(rows, ["l", "l", "l", "l", "l"])
+
+def t_envparams():
+    c, bu = cfg_vals()
+    r = c["env"]["reward"]
+    rows = [["Parameter", "Value", "Meaning"],
+            ["Domain side $L$", f"{c['domain']['size_m']/1000:g} km", "square domain"], ["Start-goal distance", f"{c['domain']['min_start_goal_m']/1000:g} to {c['domain']['max_start_goal_m']/1000:g} km", "drawn from the map seed"],
+            ["Goal radius", f"{c['domain']['goal_radius_m']/1000:g} km", "success if a step ends inside"], ["Control step $\\Delta t$", f"{c['glider']['dt_s']:g} s", "10 minutes"],
+            ["Maximum steps", f"{c['glider']['max_steps']}", "timeout"], ["Maximum heading change", f"{c['glider']['max_turn_deg']:g} deg per step", "turn limit"],
+            ["Legacy speed $V$", f"{c['glider']['speed_mps']:g} m/s", "first model only"], ["Integrator", f"{c['glider']['integrator']}, {c['glider']['substeps']} sub-steps", "midpoint rule"],
+            ["$w_t$, $w_e$", f"{r['w_time']:g}, {r['w_energy']:g}", "main weights"], ["Progress scale $k_p$", f"{r['k_progress']:g}", "shaping"],
+            ["Goal bonus, fail and timeout penalty", f"{r['goal_bonus']:g}, {r['fail_penalty']:g}, {r['timeout_penalty']:g}", "terminal terms"],
+            ["Patch", f"{c['env']['patch_size']}x{c['env']['patch_size']}, {c['env']['patch_spacing_m']/1000:g} km spacing", "local current samples"],
+            ["Coarse map", f"{c['env']['global_map_n']}x{c['env']['global_map_n']} (5 km spacing)", "buoyancy model"]]
+    return md_table(rows, ["l", "l", "l"])
+
+def t_ppoparams():
+    c, _ = cfg_vals(); p_ = c["ppo"]
+    rows = [["Setting", "Value", "Note"],
+            ["Network", "2 hidden layers of 128 units, Gaussian actions", "actor and critic"], ["Total steps", f"{p_.get('total_timesteps', 2000000):,}", "per run"],
+            ["Environments x steps", f"8 x {p_['n_steps']}", "per update"], ["Batch size, epochs", f"{p_['batch_size']}, {p_['n_epochs']}", ""],
+            ["Learning rate", f"{p_['learning_rate']:g}", "linear decay to 0 in the stable variant"], ["Discount, GAE $\\lambda$", f"{p_['gamma']:g}, {p_['gae_lambda']:g}", "0.999 in the residual study"],
+            ["Clip range", f"{p_['clip_range']:g}", "0.1 in one tuning variant"], ["Entropy coefficient", f"{p_['ent_coef']:g}", "0.005 in one tuning variant"],
+            ["Target KL", "0.02 (stable variant)", "limit on policy change"], ["Observation normalisation", "VecNormalize (observations only)", "buoyancy study onward"]]
+    return md_table(rows, ["l", "l", "l"])
 
 def numbers_e():
     N = {}
@@ -597,6 +677,9 @@ def numbers():
     N["TRACKE_STATUS"] = ("is reported in Section 5.7" if csv("e_summary.csv") is not None else
                           "was still running when this document was generated; its results appear in Section 5.7 as TBD until the report is regenerated")
     N.update(numbers_e())
+    cc, bu_ = cfg_vals(); P_ = bu_["polar"]
+    tm = 2 * (P_["K_D"] * P_["K_D0"]) ** 0.5 / P_["K_L"]
+    N["TANMIN"] = f(tm, 3); N["GMIN"] = f(float(np.degrees(np.arctan(tm))), 1)
     hc_, pl_, hs_, cs_ = iq.pair(1.0, "residual_rl_hybrid", "compensated"), iq.pair(1.0, "residual_rl_hybrid", "planner_energy"), iq.row(1.0, "residual_rl_hybrid"), iq.row(1.0, "compensated")
     N["RES_J"] = f"$J$ ratio {f(hc_.J_ratio_mean,3)}, CI {f(hc_.J_ratio_ci_lo,3)} to {f(hc_.J_ratio_ci_hi,3)}" if hc_ is not None else TBD
     N["RES_S"] = f"{pct(hs_.success_mean)} vs {pct(cs_.success_mean)}" if hs_ is not None and cs_ is not None else TBD
@@ -607,17 +690,18 @@ def numbers():
 
 # ------------------------------------------------------------------ assemble
 def assemble() -> str:
-    text = TMPL.read_text()
+    import shared_text
+    text = TMPL.read_text().replace("@@OBJECTIVES@@", shared_text.objectives_md())
     N = numbers()
     global NUMS
     NUMS = N
     tables = {"T_PAPERS": t_papers, "T_PARAMS": t_params, "T_RECIPE": t_recipe, "T_MAIN": t_main, "T_VERDICTS": t_verdicts,
-              "T_GYRE": t_gyre, "T_IMPL": t_impl, "T_GLIDEB": t_glide2, "T_RESID": t_resid, "T_RESIDB": t_resid2, "T_RLKINDS": t_rlkinds, "T_TRADE": t_trade, "T_GLIDE": t_glide, "T_LEGACY": t_legacy, "T_SANITY": t_sanity, "T_TRACKE": t_tracke}
+              "T_GYRE": t_gyre, "T_OBS": t_obs, "T_PERSEED": t_perseed, "T_SENS": t_sens, "T_EXPERIMENTS": t_experiments, "T_ENVPARAMS": t_envparams, "T_PPOPARAMS": t_ppoparams, "T_IMPL": t_impl, "T_GLIDEB": t_glide2, "T_RESID": t_resid, "T_RESIDB": t_resid2, "T_RLKINDS": t_rlkinds, "T_TRADE": t_trade, "T_GLIDE": t_glide, "T_LEGACY": t_legacy, "T_SANITY": t_sanity, "T_TRACKE": t_tracke}
     caps = {"T_PAPERS": "What each paper contributed to this project", "T_PARAMS": "Parameters of the buoyancy-pump energy model: sourced versus assumed",
             "T_RECIPE": "Training recipe: lessons from Mecanna et al. and Gunnarson et al. and what was used", "T_MAIN": "Headline results, buoyancy model, fresh test split (main weight)",
             "T_VERDICTS": "Pre-registered comparisons of plain RL (PPO) with each baseline (paired maps)", "T_GYRE": "Held-out double gyre (descriptive)",
             "T_TRADE": "Time-energy sweep: success, time, energy and mean glide by energy weight", "T_GLIDE": "Glide angle used by each method",
-            "T_LEGACY": "Results with my first (legacy) energy model", "T_RLKINDS": "The two kinds of RL used in this work", "T_IMPL": "The papers I implemented: what they do, what I did, what did not work or was not done", "T_SANITY": "Sanity checks of the buoyancy model against numbers in two papers"}
+            "T_LEGACY": "Results with my first (legacy) energy model", "T_OBS": "Observation vector: 62 entries for my first model, 305 for the buoyancy model", "T_PERSEED": "Success of every training run on its fresh split", "T_SENS": "Sensitivity of the glide-angle trade-off to the assumed parameters", "T_EXPERIMENTS": "Every experiment with its configuration", "T_ENVPARAMS": "Environment and reward parameters", "T_PPOPARAMS": "PPO settings", "T_RLKINDS": "The two kinds of RL used in this work", "T_IMPL": "The papers I implemented: what they do, what I did, what did not work or was not done", "T_SANITY": "Sanity checks of the buoyancy model against numbers in two papers"}
     tab_no = {}
     TABC[0] = 0
     def sub_table(m):
@@ -630,7 +714,7 @@ def assemble() -> str:
         return f"{head}\n\n{c}" + (f"\n\n{rest}" if rest else "")
     # pandoc: caption line goes after the table ("Table: caption")
     text = re.sub(r"@@(T_[A-Z]+)@@", sub_table, text)
-    text = text.replace("@@TAB_RECIPE@@", str(tab_no.get("T_RECIPE", "?"))).replace("@@TAB_IMPL@@", "Table " + str(tab_no.get("T_IMPL", "?"))).replace("@@TAB_RLKINDS@@", "Table " + str(tab_no.get("T_RLKINDS", "?")))
+    text = text.replace("@@TAB_RECIPE@@", str(tab_no.get("T_RECIPE", "?"))).replace("@@TAB_IMPL@@", "Table " + str(tab_no.get("T_IMPL", "?"))).replace("@@TAB_RLKINDS@@", "Table " + str(tab_no.get("T_RLKINDS", "?"))).replace("@@TAB_PARAMS@@", str(tab_no.get("T_PARAMS", "?")))
     for k, v in N.items():
         text = text.replace(f"@@{k}@@", v)
     # figure numbering

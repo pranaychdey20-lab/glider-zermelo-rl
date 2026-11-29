@@ -116,6 +116,20 @@ def eval_protocol():
     save(fig, "diag_eval_protocol.png")
 
 
+def system_overview():
+    fig, ax = canvas(6.4, 6.4)
+    box(ax, C1, 5.0, W, H, "Map generator\nseed gives currents,\nstart and goal", fc="#FFF3E6", ec=ORANGE)
+    box(ax, C2, 5.0, W, H, "Simulator\nmotion (RK2) and\nbuoyancy energy model")
+    box(ax, C2, 3.4, W, H, "Environment\nobservation, action,\nreward, termination")
+    box(ax, C1, 3.4, W, H, "Controllers\nstraight, rule, planner,\nplain RL, residual RL", fc="#E3F4F4", ec=TEAL)
+    box(ax, C1, 1.8, W, H, "Evaluation\npaired maps, fresh splits,\nbootstrap intervals")
+    box(ax, C2, 1.8, W, H, "Results\ntables, figures,\nreport and slides")
+    box(ax, C1, 0.1, 6.4, 1.1, "Training (RL only): PPO on training maps,\nbest checkpoint chosen on validation maps")
+    arrow(ax, (C1 + W, 5.65), (C2, 5.65)); arrow(ax, (C2 + W / 2, 5.0), (C2 + W / 2, 4.7)); arrow(ax, (C2, 4.05), (C1 + W, 4.05))
+    arrow(ax, (C1 + W / 2, 3.4), (C1 + W / 2, 3.1)); arrow(ax, (C1 + W, 2.45), (C2, 2.45)); arrow(ax, (C1 + W / 2, 1.2), (C1 + W / 2, 1.8), "", color=ORANGE)
+    save(fig, "diag_system.png")
+
+
 def fields_and_div():
     from glider_rl.fields import make_task
     from glider_rl.utils import load_config
@@ -167,5 +181,5 @@ def glide_polar():
 
 
 if __name__ == "__main__":
-    control_loop(); energy_flow(); rl_pipeline(); eval_protocol(); fields_and_div(); glide_polar()
+    system_overview(); control_loop(); energy_flow(); rl_pipeline(); eval_protocol(); fields_and_div(); glide_polar()
     print("diagrams written to", OUT)

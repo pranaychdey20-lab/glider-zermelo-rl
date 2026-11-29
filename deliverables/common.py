@@ -114,6 +114,7 @@ def sanitize(text: str) -> str:
     for a, b in (("Track A", "my first model"), ("Track D", "the buoyancy study"), ("Track E", "the tuning study"),
                  ("Track H", "the glide analysis"), ("Track I", "the residual-RL study"), ("Track G", "the glide analysis")):
         text = text.replace(a, b)
+    text = text.replace("tuned RL", "tuned plain RL (PPO)")
     import re
     text = re.sub(r"\bour\b", "my", text); text = re.sub(r"\bOur\b", "My", text)
     text = re.sub(r"\bwe\b", "I", text); text = re.sub(r"\bWe\b", "I", text)
