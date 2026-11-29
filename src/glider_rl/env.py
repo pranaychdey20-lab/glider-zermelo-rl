@@ -37,6 +37,17 @@ Glide-control diagnostics (``env.action_mode``, buoyancy only; default ``continu
               crab heading from the local current at the chosen glide's speed (baselines.py)
     discrete  MultiDiscrete([13, 5]): heading change in 13 levels (-30..30 deg, 5 deg apart)
               and the glide as one of the planner's 5 levels
+    residual  Track I, residual RL (Johannink et al. 2019) = a HYBRID, not RL from scratch:
+              Box(2); the env first computes the 'compensated' rule's action (baselines.py,
+              unchanged, same reward weights), then adds the agent's residual: heading change
+              rule + a[0] * residual_heading_deg (then clipped to +/- max_turn_deg), glide
+              rule + a[1] * residual_glide_deg (clipped to the glide range). a = 0 -> the rule.
+Track I objective-consistency option ``env.reward.potential_gamma`` (default null = Track A-H
+progress term k (d_prev - d_now)/d0): with a value g the progress term is the gamma-correct
+potential shaping k (g Phi(s') - Phi(s)), Phi = -d/d0, i.e. k (d_prev - g d_now)/d0. Use g =
+ppo.gamma. Phi of the terminal state is its true -d/d0 (not 0), so leaving the domain is never
+paid for by the shaping; the only deviation from exact policy invariance is the bounded
+terminal term g^N Phi(s_N).
 
 Reward per step (each term logged in ``info['reward_terms']``):
     - w_time * dt / T_scale                    T_scale = d0 / V   (still-water straight time)
@@ -124,6 +135,13 @@ class GliderEnv(gym.Env):
             self.action_space = gym.spaces.Box(-1.0, 1.0, (1,), np.float32)
         elif self.action_mode == "discrete":
             self.action_space = gym.spaces.MultiDiscrete([13, len(self.glide.levels)])
+        elif self.action_mode == "residual":
+            self.action_space = gym.spaces.Box(-1.0, 1.0, (2,), np.float32)
+            self.res_heading = np.deg2rad(float(e.get("residual_heading_deg", 15.0)))
+            self.res_glide = np.deg2rad(float(e.get("residual_glide_deg", 4.0)))
+            from .baselines import make_compensated_policy   # local import (baselines imports env)
+            r = e["reward"]
+            self.base_rule = make_compensated_policy(r["w_time"], r["w_energy"], True)
         else:
             raise ValueError(f"unknown env.action_mode {self.action_mode}")
         self.observation_space = gym.spaces.Box(-10.0, 10.0, (self.obs_dim,), np.float32)
@@ -209,6 +227,8 @@ class GliderEnv(gym.Env):
     def _to_continuous(self, action) -> np.ndarray:
         """Map a split / discrete action onto the continuous [turn, glide] action."""
         a = np.asarray(action).ravel()
+        if self.action_mode == "residual":
+            return self._residual_action(a)
         if self.action_mode == "discrete":
             g = float(self.glide.levels[int(a[1])])
             return np.array([(int(a[0]) - 6) / 6.0, self.glide.gamma_to_action(g) / self.glide_gain])
@@ -223,6 +243,20 @@ class GliderEnv(gym.Env):
         h = float(crab_heading(np.array([float(u), float(v)]), d, vh)[0])
         turn = float(np.clip(wrap_angle(h - s.heading) / self.max_turn, -1, 1))
         return np.array([turn, float(a[0])])
+
+    def rule_action(self) -> np.ndarray:
+        """The base 'compensated' rule's continuous action at the current state (residual mode)."""
+        return np.asarray(self.base_rule(None, self), float)
+
+    def _residual_action(self, a: np.ndarray) -> np.ndarray:
+        """Residual mode: rule action + bounded residual -> continuous [turn, glide] action."""
+        base = self.rule_action()
+        res = np.clip(np.asarray(a, float), -1.0, 1.0)
+        turn = float(np.clip(base[0] + res[0] * self.res_heading / self.max_turn, -1.0, 1.0))
+        g_rule = self.glide.action_to_gamma(float(np.clip(self.glide_gain * base[1], -1, 1)))
+        g = float(np.clip(g_rule + res[1] * self.res_glide, self.glide.gamma_lo, self.glide.gamma_hi))
+        self.last_residual = res
+        return np.array([turn, self.glide.gamma_to_action(g) / self.glide_gain])
 
     def step(self, action):
         r_cfg = self.cfg["env"]["reward"]
@@ -242,10 +276,11 @@ class GliderEnv(gym.Env):
         self.path_len += float(np.linalg.norm(self.state.pos - prev_pos))
         d_now = self.dist()
         ds = float(r_cfg.get("dense_scale", 1.0))
+        pg = 1.0 if r_cfg.get("potential_gamma") is None else float(r_cfg["potential_gamma"])
         terms = {
             "time": -ds * r_cfg["w_time"] * self.dt / self.t_scale,
             "energy": -ds * r_cfg["w_energy"] * (self.state.energy - e_before) / self.e_scale,
-            "progress": ds * r_cfg["k_progress"] * (d_prev - d_now) / self.d0,
+            "progress": ds * r_cfg["k_progress"] * (d_prev - pg * d_now) / self.d0,
             "terminal": 0.0,
         }
         x, y = self.state.x, self.state.y

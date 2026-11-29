@@ -76,7 +76,9 @@ env:
   fixed_map_seed: null     # ablation: train on a single map
   global_map: false        # add a coarse world-frame current map of the whole domain to the observation
   obs_variant: full        # full | goal (flow-blind) | goal_current (Track E observation study)
-  action_mode: continuous  # continuous | split (RL glide only, heading = compensated rule) | discrete (13 x 5 levels)
+  action_mode: continuous  # continuous | split (RL glide only, heading = compensated rule) | discrete (13 x 5 levels) | residual (Track I: compensated rule + learned residual)
+  residual_heading_deg: 15.0  # residual mode: max |heading-change correction| per step
+  residual_glide_deg: 4.0     # residual mode: max |glide-angle correction|
   global_map_n: 11         # n x n samples (5 km spacing on 50 km), same grid the 'coarse' planner uses
   reward:
     w_time: 1.0
@@ -86,6 +88,7 @@ env:
     fail_penalty: 5.0      # leaving domain
     timeout_penalty: 5.0
     dense_scale: 1.0       # Track E: multiplies time, energy, progress terms (Gunnarson x10 test)
+    potential_gamma: null  # Track I: null = k(d_prev-d_now)/d0; g = gamma-correct potential shaping k(d_prev - g d_now)/d0
 
 splits:                    # fixed BEFORE looking at any results
   train: [0, 9999]
@@ -94,6 +97,7 @@ splits:                    # fixed BEFORE looking at any results
   confirm: [200000, 200199]   # used once, for the exploratory `stable` variant (EVAL_PROTOCOL.md)
   fresh: [400000, 400199]     # Track D buoyancy study: final test split, evaluated once per final model
   fresh2: [500000, 500199]    # Track E: final test split, evaluated once per final model
+  fresh3: [700000, 700199]    # Track I: final test split (residual RL), evaluated once per final model
 
 planner:
   grid_spacing_m: 1000.0
@@ -117,6 +121,7 @@ ppo:
   ent_coef: 0.0
   net_arch: [128, 128]
   log_std_init: 0.0        # initial log std of the Gaussian policy
+  zero_init_action: false  # Track I: zero the policy's last (action-mean) layer -> initial mean action 0
   torch_threads: 1
   normalize_obs: false     # VecNormalize on observations (stats saved next to the model)
   val_every: 0             # >0: evaluate on validation maps every N steps, keep the best (val_model.zip)

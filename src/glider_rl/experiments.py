@@ -87,7 +87,21 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
             wt, we = pareto_weights(r)
             runs.append(Run(f"e_diag_{mode}_r{r:g}_s0", 0, [f"env.action_mode={mode}", f"env.reward.w_time={wt}",
                                                             f"env.reward.w_energy={we}"], "e_diag_w", config=bc))
+    # Track I (EVAL_PROTOCOL.md Track I entry): residual RL on the compensated rule (Johannink 2019,
+    # a HYBRID) + objective-consistency fix (gamma 0.999 + gamma-correct potential shaping), at
+    # w_energy/w_time 0, 1, 4 with 3 seeds; ablation 'consistency fix only' at 0 and 4, seed 0.
+    for r in (0.0, 1.0, 4.0):
+        wt, we = pareto_weights(r)
+        w = [f"env.reward.w_time={wt}", f"env.reward.w_energy={we}"]
+        runs += [Run(f"i_res_r{r:g}_s{s}", s, I_RESIDUAL + I_CONSIST + w, "i_res", config=bc) for s in range(n_seeds)]
+        if r != 1.0:
+            runs.append(Run(f"i_cons_r{r:g}_s0", 0, I_CONSIST + ["ppo.log_std_init=-1.0"] + w, "i_cons", config=bc))
     return runs
+
+
+# Track I settings (fixed before training). Residual initial std 0.37 (tune_std) and zero-initialised mean.
+I_CONSIST = ["ppo.gamma=0.999", "env.reward.potential_gamma=0.999"]
+I_RESIDUAL = ["env.action_mode=residual", "ppo.zero_init_action=true", "ppo.log_std_init=-1.0"]
 
 
 # Track E tuning configurations, fixed before any of them was trained (EVAL_PROTOCOL.md).
@@ -131,7 +145,7 @@ def launch(runs: list[Run], parallel: int, timesteps: int | None) -> None:
 def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto", "e_obs", "e_tune", "e_diag", "e_diag_w",
+    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto", "e_obs", "e_tune", "e_diag", "e_diag_w", "i_res", "i_cons",
                              *[f"e_best_{k}" for k in E_TUNE]])
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--timesteps", type=int, default=None, help="override ppo.total_timesteps")
