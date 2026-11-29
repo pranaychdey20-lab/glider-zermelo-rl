@@ -1,6 +1,6 @@
 # Track H proof-of-concept: pre-registration (written 2026-11-29 07:41 UTC, before the runs were trained)
 
-Hypothesis (from the Track H diagnosis, scripts/h_discount.py): PPO's discount gamma = 0.99 makes the
+Hypothesis (from the Track H diagnosis, scripts/diagnostics/h_discount.py): PPO's discount gamma = 0.99 makes the
 objective PPO maximises differ from the undiscounted return / J we evaluate (episodes are 150-400 steps,
 horizon 1/(1-gamma) = 100 steps), and it shrinks the glide-dependent part of the return at high energy weight.
 

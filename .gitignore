@@ -15,3 +15,6 @@ results/checkpoints/
 results/tb/
 scratch/
 results/runs/*/*.npz
+
+# TensorBoard event files (training also writes progress.csv, which the figures use)
+events.out.tfevents.*

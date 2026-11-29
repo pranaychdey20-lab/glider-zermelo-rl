@@ -7,7 +7,7 @@
 4. PPO also optimises a discounted return (gamma = 0.99, horizon ~100 steps, episodes 150-400 steps). With that discount, the best glide at weight 1 is the fastest glide (27 deg), not the nominal (20.7 deg), so training and evaluation point in different directions.
 5. Proof-of-concept: fixing the discount alone (gamma 0.999) did NOT make RL use the glide (glide moved 0.18 deg between weights 0 and 4; it needed 3). Recommendation: give the glide a low-noise signal (residual RL on the compensated rule first, a per-step glide cost from the energy model as a labelled ablation). Then judge glide learning at weights 0 and 4, where it matters.
 
-Evidence = numbers from files produced in this track (`results/h_*.csv`, scripts `scripts/h_*.py`), all on validation maps 10000-10099 or analytic. No test seed was used. **Hypothesis** marks claims not tested here.
+Evidence = numbers from files produced in this track (`results/h_*.csv`, scripts `scripts/diagnostics/h_*.py`), all on validation maps 10000-10099 or analytic. No test seed was used. **Hypothesis** marks claims not tested here.
 
 ---
 
@@ -145,5 +145,5 @@ Runs: `split` mode (RL sets only the glide; heading = compensated rule), seed 0,
 - No test seeds touched (100000-, 200000-, 400000-, 500000-, 600000- ranges): everything is on validation maps 10000-10099 or analytic.
 - Ideas #1, #2 and #4-#7 were not implemented. Only #3 (gamma alone, without the shaping fix) was tested, with 1 seed at 1M steps.
 - The SNR estimate uses split mode, at the 23-deg starting point only, with a Monte-Carlo baseline rather than PPO's learned critic (GAE with lambda = 0.95 would lower the variance somewhat).
-- No re-evaluation of the Track D/E models. No changes to src/ (all new code is in `scripts/h_*.py`).
+- No re-evaluation of the Track D/E models. No changes to src/ (all new code is in `scripts/diagnostics/h_*.py`).
 - Files: `results/h_action_map.csv`, `h_stillwater.csv`, `h_discount.csv`, `h_policy_std.csv`, `h_train_std.csv`, `h_fixed_glide_episodes.csv`, `h_fixed_glide_summary.csv`, `h_glide_snr.csv`, `h_poc_val.csv`. Training runs `results/runs/h_poc_split_*` (model zips git-ignored).
