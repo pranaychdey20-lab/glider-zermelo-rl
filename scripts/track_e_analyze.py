@@ -123,6 +123,30 @@ def cmd_tune() -> None:
     print("best:", best)
 
 
+def cmd_criterion() -> None:
+    """Pre-registered 'glide learned' criterion (EVAL_PROTOCOL.md Track E addendum), validation only.
+    -> results/e_glide_criterion.csv"""
+    b = load(EVAL / "e_val_baselines.csv")
+    rows = []
+    for mode in ("split", "discrete"):
+        g = {}
+        for r in ("r0", "r4"):
+            f = EVAL / f"e_val_e_diag_{mode}_{r}_s0.csv"
+            g[r] = load(f).glide_mean_deg.mean() if f.exists() else np.nan
+        files = sorted(EVAL.glob(f"e_val_e_diag_{mode}_s[0-9].csv"))
+        jr = np.nan
+        if files:
+            d = pd.concat([load(*files), b[b.method == "compensated"]], ignore_index=True)
+            jr = b_paired(d, f"diag_{mode}", "compensated", N_BOOT)["J_ratio_mean"]
+        diff = abs(g["r0"] - g["r4"])
+        rows.append({"mode": mode, "n_seeds_main": len(files), "glide_r0_deg": g["r0"], "glide_r4_deg": g["r4"],
+                     "glide_diff_deg": diff, "J_ratio_vs_compensated": jr,
+                     "glide_learned": bool(diff >= 3.0 and jr <= 1.0)})
+    t = pd.DataFrame(rows)
+    t.to_csv(RES / "e_glide_criterion.csv", index=False)
+    print(t.round(3).to_string())
+
+
 def cmd_fresh(parallel: int) -> None:
     best = (RES / "e_best.txt").read_text().strip()
     prefix = CONFIGS[best]
@@ -168,6 +192,8 @@ def cmd_report() -> None:
             pairs.append({**b_paired(df, a, ref, N_BOOT)})
     pt = pd.DataFrame(pairs)
     pt["verdict"] = [b_verdict(r) for r in pt.to_dict("records")]
+    obs_pairs = {("obs_b_goalcur", "obs_a_goal"), ("obs_c_full", "obs_b_goalcur"), ("obs_c_full", "obs_a_goal")}
+    pt["verdict_obs_rule"] = [obs_verdict(r) if (r["method"], r["ref"]) in obs_pairs else "" for r in pt.to_dict("records")]
     pt.to_csv(RES / "e_paired.csv", index=False)
     cols = ["method", "ref", "n_maps", "success_diff", "success_diff_ci_lo", "success_diff_ci_hi",
             "J_ratio_mean", "J_ratio_ci_lo", "J_ratio_ci_hi", "verdict"]
@@ -175,6 +201,16 @@ def cmd_report() -> None:
     print(s[["method", "n_seeds", "success_mean", "success_std", "success_ci_lo", "success_ci_hi", "time_h_mean",
              "energy_kJ_mean", "n_common_maps"]].round(3).to_string())
     print(pt[cols].round(3).to_string())
+
+
+def obs_verdict(r: dict) -> str:
+    """Observation-study rule (EVAL_PROTOCOL.md Track E, step 3): 'method better' if the success-difference
+    CI is entirely above 0, or the J-ratio CI is entirely below 1 with the success CI not entirely below 0."""
+    if r["success_diff_ci_lo"] > 0 or (r["J_ratio_ci_hi"] < 1 and r["success_diff_ci_hi"] >= 0):
+        return "method better"
+    if r["success_diff_ci_hi"] < 0 or (r["J_ratio_ci_lo"] > 1 and r["success_diff_ci_lo"] <= 0):
+        return "ref better"
+    return "no significant difference"
 
 
 def figure(df: pd.DataFrame) -> None:
@@ -206,4 +242,4 @@ def figure(df: pd.DataFrame) -> None:
 
 if __name__ == "__main__":
     cmd, par = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 2
-    {"val": lambda: cmd_val(par), "tune": cmd_tune, "fresh": lambda: cmd_fresh(par), "report": cmd_report}[cmd]()
+    {"val": lambda: cmd_val(par), "tune": cmd_tune, "criterion": cmd_criterion, "fresh": lambda: cmd_fresh(par), "report": cmd_report}[cmd]()
