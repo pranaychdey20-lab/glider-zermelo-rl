@@ -692,7 +692,7 @@ Time and energy are means on the 64 maps every method solves; energy/straight is
 
 **Tuning (Mecanna).** Six configurations were tried on validation maps; the table lists them with the pre-registered test: a hypothesis about the glide is supported only if the validation glide moves outside 22 to 24 degrees *and* the return gain exceeds the reference's seed std.
 
-| Configuration | Change | Val. return ± std | Val. success | Mean glide [deg] | Glide moved (outside 22-24)? | Gain > ref std? | Hypothesis supported? |
+| Config | Change | Val. return ± std | Val. success | Mean glide [deg] | Glide moved (outside 22-24)? | Gain > ref std? | Hypothesis supported? |
 | :--- | :--- | ---: | ---: | ---: | :--- | :--- | :--- |
 | obs_c_full | reference (buoyancy-study agent) | 2.89 ± 0.25 | 68.3% | 22.7 | - | - | - |
 | tune_clip01 | clip_range=0.1 | 2.77 ± 0.25 | 68.0% | 23.1 | False | False | False |

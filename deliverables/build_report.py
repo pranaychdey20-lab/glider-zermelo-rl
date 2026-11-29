@@ -294,7 +294,7 @@ def e_verdicts():
 def e_tuning():
     v = e.v
     if v is None: return TBD
-    tab = [["Configuration", "Change", "Val. return ± std", "Val. success", "Mean glide [deg]", "Glide moved (outside 22-24)?", "Gain > ref std?", "Hypothesis supported?"]]
+    tab = [["Config", "Change", "Val. return ± std", "Val. success", "Mean glide [deg]", "Glide moved (outside 22-24)?", "Gain > ref std?", "Hypothesis supported?"]]
     for r in v[v.config.str.startswith(("obs_c", "tune_"))].itertuples():
         tab.append([r.config, "reference (buoyancy-study agent)" if r.config == "obs_c_full" else str(r.overrides).replace("ppo.", "").replace("env.reward.", "").replace("buoyancy.", ""),
                     f"{f(r.val_return_mean, 2)} ± {f(r.val_return_std, 2)}", pct(r.val_success_mean, 1), f(r.glide_mean_deg, 1),
@@ -874,6 +874,29 @@ def style_docx(path: Path):
                     for r in p.runs:
                         r.font.size = Pt(9)
                         if i == 0: r.font.bold = True; r.font.color.rgb = RGBColor(255, 255, 255)
+    # pagination: keep rows whole, repeat headers, keep short tables with their caption, space after tables
+    from docx.text.paragraph import Paragraph
+    for t in d.tables:
+        rows = t.rows
+        for i, row in enumerate(rows):
+            trPr = row._tr.get_or_add_trPr()
+            cs = OxmlElement("w:cantSplit"); trPr.append(cs)
+            if i == 0:
+                th = OxmlElement("w:tblHeader"); trPr.append(th)
+            keep = i <= 1 and len(rows) > 1
+            if keep:
+                for c in row.cells:
+                    for p in c.paragraphs:
+                        p.paragraph_format.keep_with_next = True
+        tbl = t._tbl
+        prev = tbl.getprevious()
+        for _ in range(2):
+            if prev is not None and prev.tag == qn("w:p"):
+                Paragraph(prev, d._body).paragraph_format.keep_with_next = True
+                prev = prev.getprevious()
+        nxt = tbl.getnext()
+        if nxt is not None and nxt.tag == qn("w:p"):
+            Paragraph(nxt, d._body).paragraph_format.space_before = Pt(8)
     # title page at the start
     body = d.element.body
     first = body[0]
