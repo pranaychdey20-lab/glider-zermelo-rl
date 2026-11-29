@@ -51,8 +51,8 @@ def run_jobs(jobs: list[list[str]], parallel: int) -> None:
 
 def runs_avail() -> list[tuple[str, float, int]]:
     out = []
-    for s in range(3):
-        for r in RATIOS:
+    for s in range(5):
+        for r in (RATIOS if s < 3 else (1.0,)):
             name = f"i2_res_r{r:g}_s{s}"
             if (RUNS / name / "val_model.zip").exists():
                 out.append((name, r, s))
@@ -199,7 +199,7 @@ def figure(PR: pd.DataFrame, S: pd.DataFrame) -> None:
     import matplotlib.pyplot as plt
     fin = S[S.status == "final (fresh4)"]
     fig, ax = plt.subplots(1, 3, figsize=(13, 4))
-    off = {0: -0.08, 1: 0.0, 2: 0.08}
+    off = {0: -0.12, 1: -0.06, 2: 0.0, 3: 0.06, 4: 0.12}
     for col, a, yl in (("glide_mean_deg", ax[0], "mean glide [deg]"), ("test_success", ax[1], "success rate"),
                        ("J_ratio_vs_compensated", ax[2], "J ratio vs compensated (paired)")):
         for s, d in PR.groupby("seed"):

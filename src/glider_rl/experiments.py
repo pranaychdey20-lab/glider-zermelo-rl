@@ -102,6 +102,9 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
             wt, we = pareto_weights(r)
             runs.append(Run(f"i2_res_r{r:g}_s{s}", s, I_RESIDUAL + I_CONSIST + [f"env.reward.w_time={wt}", f"env.reward.w_energy={we}"],
                             "i2_res", config=bc))
+    wt, we = pareto_weights(1.0)   # amendment 12:38 UTC: seeds 3-4 at the main weight (5 seeds there)
+    runs += [Run(f"i2_res_r1_s{s}", s, I_RESIDUAL + I_CONSIST + [f"env.reward.w_time={wt}", f"env.reward.w_energy={we}"],
+                 "i2_res", config=bc) for s in (3, 4)]
     return runs
 
 
