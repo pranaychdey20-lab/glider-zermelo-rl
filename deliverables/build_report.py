@@ -34,7 +34,7 @@ def n_tests():
 # ------------------------------------------------------------------ literature
 REFS = {  # key -> papers.csv number (None = manual)
     "LG": 1, "YANG": 2, "RC": 12, "GUN": 13, "MEC": 14, "BRA": None, "ZHANG": 17, "JING": 6, "DARV": 5,
-    "PARF": 15, "PPO": 29, "SB3": 30, "AGW": 28, "JOH": 22, "WIGG": 20, "BIF": 18,
+    "PARF": 15, "HAYES": 26, "PPO": 29, "SB3": 30, "AGW": 28, "JOH": 22, "WIGG": 20, "BIF": 18,
 }
 papers = pd.read_csv(ROOT / "literature" / "papers.csv").set_index("n")
 
@@ -66,7 +66,7 @@ PAPER_ROWS = [  # key, what it did, what we used, read how
 
 NAMES = {"LG": "Leonard & Graver 2001", "YANG": "Yang et al. 2022", "GUN": "Gunnarson et al. 2021", "MEC": "Mecanna et al. 2025",
          "BRA": "Braghin et al. 2026", "JING": "Jing et al. 2025", "ZHANG": "Zhang et al. 2025", "DARV": "Darvariu et al. 2026",
-         "RC": "Rudnick & Cole 2011", "PARF": "Parfenyev 2026", "PPO": "Schulman et al. 2017", "SB3": "Raffin et al. 2021", "AGW": "Agarwal et al. 2021"}
+         "RC": "Rudnick & Cole 2011", "PARF": "Parfenyev 2026", "HAYES": "Hayes et al. 2022", "PPO": "Schulman et al. 2017", "SB3": "Raffin et al. 2021", "AGW": "Agarwal et al. 2021"}
 
 def t_papers():
     tab = [["Paper", "What it did", "What this project took from it", "How it was read"]]
@@ -224,29 +224,143 @@ def generic_table(df: pd.DataFrame, cols=None, maxcols=9):
         tab.append(row)
     return md_table(tab, ["l"] + ["r"] * (len(cols) - 1))
 
+TABC = [0]
+
+def cap(text):
+    TABC[0] += 1
+    return TABC[0], f"Table: Table {TABC[0]}. {text}"
+
+
+class E:
+    """Track E results (fresh split 500000-500199)."""
+    def __init__(self):
+        self.s, self.p, self.v = csv("e_summary.csv"), csv("e_paired.csv"), csv("e_val_configs.csv")
+        self.g, self.c = csv("e_glide.csv"), csv("e_glide_criterion.csv")
+    def row(self, m):
+        if self.s is None: return None
+        r = self.s[self.s.method == m]; return r.iloc[0] if len(r) else None
+    def pair(self, m, ref):
+        if self.p is None: return None
+        r = self.p[(self.p.method == m) & (self.p.ref == ref)]; return r.iloc[0] if len(r) else None
+    def glide(self, m):
+        if self.g is None: return None
+        r = self.g[self.g.method == m]; return r.iloc[0] if len(r) else None
+e = E()
+ELAB = [("straight", "Straight line"), ("compensated", "Current-compensated"), ("planner_energy", "Planner, energy-aware (coarse map)"),
+        ("planner_time", "Planner, time only (coarse map)"), ("obs_a_goal", "RL (a) flow-blind"), ("obs_b_goalcur", "RL (b) + local current"),
+        ("obs_c_full", "RL (c) full observation"), ("rl_best", "RL best tuned (c + initial std 0.37)"),
+        ("diag_split", "Diagnostic `split` (RL glide only)"), ("diag_discrete", "Diagnostic `discrete` (13 x 5 levels)")]
+
+def e_final_table(rows=None):
+    tab = [["Method", "Seeds", "Success [95% CI]", "Time [h]", "Energy [kJ]", "Energy / straight", "Mean glide [deg]"]]
+    for m, lab in (rows or ELAB):
+        r, g = e.row(m), e.glide(m)
+        if r is None: tab.append([lab] + [TBD] * 6); continue
+        sd = f" ± {f(r.success_std * 100, 1)}" if r.n_seeds > 1 else ""
+        tab.append([lab, str(int(r.n_seeds)), pct(r.success_mean) + sd + " " + ci(r.success_ci_lo, r.success_ci_hi, 1, True),
+                    f(r.time_h_mean, 1), f(r.energy_kJ_mean, 1), f(r.energy_ratio_mean, 2), f(g.glide_mean_deg, 1) if g is not None else TBD])
+    return md_table(tab, ["l", "r", "r", "r", "r", "r", "r"])
+
+def e_verdicts():
+    tab = [["Comparison", "Success diff. [95% CI] (points)", "Time ratio", "Energy ratio", "$J$ ratio [95% CI]", "Verdict (rule)"]]
+    pairs = [("rl_best", "planner_energy"), ("rl_best", "planner_time"), ("rl_best", "straight"), ("rl_best", "compensated"), ("rl_best", "obs_c_full"),
+             ("diag_split", "compensated"), ("diag_discrete", "compensated"),
+             ("obs_b_goalcur", "obs_a_goal"), ("obs_c_full", "obs_b_goalcur"), ("obs_c_full", "obs_a_goal")]
+    names = dict(ELAB); names["obs_c_full"] = "RL (c) full"
+    for m, ref in pairs:
+        p = e.pair(m, ref)
+        if p is None: tab.append([f"{names.get(m, m)} vs {names.get(ref, ref)}"] + [TBD] * 5); continue
+        obs = isinstance(p.get("verdict_obs_rule"), str)
+        v = p.verdict_obs_rule if obs else p.verdict
+        v = {"ref better": f"{names.get(ref, ref)} better", "method better": f"{names.get(m, m)} better"}.get(v, "no significant difference")
+        tab.append([f"{names.get(m, m)} vs {names.get(ref, ref)}", f"{f(p.success_diff*100,1)} {ci(p.success_diff_ci_lo*100, p.success_diff_ci_hi*100)}",
+                    f(p.time_s_ratio_mean, 2), f(p.energy_J_ratio_mean, 2), f"{f(p.J_ratio_mean,3)} {ci(p.J_ratio_ci_lo, p.J_ratio_ci_hi, 3)}", v + (" (observation rule)" if obs else "")])
+    return md_table(tab, ["l", "r", "r", "r", "r", "l"])
+
+def e_tuning():
+    v = e.v
+    if v is None: return TBD
+    tab = [["Configuration", "Change", "Val. return ± std", "Val. success", "Mean glide [deg]", "Glide moved (outside 22-24)?", "Gain > ref std?", "Hypothesis supported?"]]
+    for r in v[v.config.str.startswith(("obs_c", "tune_"))].itertuples():
+        tab.append([r.config, "reference (Track D)" if r.config == "obs_c_full" else str(r.overrides).replace("ppo.", "").replace("env.reward.", "").replace("buoyancy.", ""),
+                    f"{f(r.val_return_mean, 2)} ± {f(r.val_return_std, 2)}", pct(r.val_success_mean, 1), f(r.glide_mean_deg, 1),
+                    str(getattr(r, "glide_moved", "")) if r.config != "obs_c_full" else "-", str(getattr(r, "return_gain_gt_ref_std", "")) if r.config != "obs_c_full" else "-",
+                    str(getattr(r, "hypothesis_supported", "")) if r.config != "obs_c_full" else "-"])
+    return md_table(tab, ["l", "l", "r", "r", "r", "l", "l", "l"])
+
+def e_criterion():
+    c = e.c
+    if c is None: return TBD
+    tab = [["Diagnostic", "Seeds", "Glide at weight ratio 0 [deg]", "Glide at ratio 4 [deg]", "Difference [deg]", "$J$ ratio vs compensated", "Glide learned?"]]
+    for r in c.itertuples():
+        tab.append([str(r.mode), str(int(r.n_seeds_main)), f(r.glide_r0_deg, 2), f(r.glide_r4_deg, 2), f(r.glide_diff_deg, 2), f(r.J_ratio_vs_compensated, 3), str(r.glide_learned)])
+    return md_table(tab, ["l", "r", "r", "r", "r", "r", "l"])
+
+def t_impl():
+    """The 'what each paper did' table, parsed from docs/WHAT_EACH_PAPER_DID.md."""
+    path = DOCS / "WHAT_EACH_PAPER_DID.md"
+    if not path.exists(): return TBD
+    rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in path.read_text().splitlines() if l.startswith("|")]
+    rows = [r for r in rows if not set("".join(r)) <= set("-: ")]
+    keymap = {"Leonard": "LG", "Gunnarson": "GUN", "Mecanna": "MEC", "Hayes": "HAYES"}
+    tab = [["Paper", "What the paper does (plain words)", "What we implemented", "What did NOT work / was not done"]]
+    for r in rows[1:]:
+        k = next((v for kk, v in keymap.items() if kk in r[0]), None)
+        tab.append([r[0] + (f" [@{k}]" if k else ""), r[1], r[2], r[5]])
+    return md_table(tab, ["l", "l", "l", "l"])
+
 def t_tracke():
-    es, ep, ev, eg = csv("e_summary.csv"), csv("e_paired.csv"), csv("e_val_configs.csv"), csv("e_glide.csv")
-    best = (RES / "e_best.txt")
-    if es is None and ev is None:
-        return ("**TBD.** Track E (pre-registered observation study (a) flow-blind, (b) goal + local current, (c) full; and six glide-focused PPO configurations "
-                "`clip01`, `ent`, `std`, `mecanna`, `shape10`, `gain3`, selected on validation maps only, then evaluated once on the fresh split 500000 to 500199) "
-                "had not finished when this document was generated. The generator reads `results/e_val_configs.csv`, `e_summary.csv`, `e_paired.csv`, `e_glide.csv` and `e_best.txt` "
-                "and fills this section automatically; rerun `python deliverables/build_all.py` after they are pushed. No number is given here because none exists yet.")
-    out = []
-    if ev is not None:
-        out.append("**Configuration selection (validation maps 10000 to 10099).**\n\n" + generic_table(ev))
-    if best.exists():
-        out.append("Selected configuration (file `results/e_best.txt`): " + best.read_text().strip().replace("\n", "; "))
-    if es is not None:
-        cols = [c for c in ["method", "n_seeds", "success_mean", "success_std", "success_ci_lo", "success_ci_hi", "time_h_mean", "energy_kJ_mean", "energy_ratio_mean"] if c in es.columns]
-        out.append("**Fresh split 500000 to 500199, evaluated once.**\n\n" + generic_table(es, cols))
-    if ep is not None:
-        cols = [c for c in ["method", "ref", "success_diff", "success_diff_ci_lo", "success_diff_ci_hi", "J_ratio_mean", "J_ratio_ci_lo", "J_ratio_ci_hi", "verdict"] if c in ep.columns]
-        out.append("**Paired comparisons (pre-registered rule).**\n\n" + generic_table(ep, cols))
-    if eg is not None:
-        out.append("**Glide angle by method.**\n\n" + generic_table(eg))
-    out.append("The reading of these numbers follows the pre-registered rules in `docs/EVAL_PROTOCOL.md` (Track E entry); this generator does not interpret them. A hypothesis about the glide is supported only if its configuration moves the validation glide outside 22 to 24 degrees *and* improves the validation metric by more than the reference's seed std.")
+    if e.s is None:
+        return ("**TBD.** The Track E result files (`results/e_summary.csv`, `e_paired.csv`, `e_val_configs.csv`, `e_glide.csv`, `e_glide_criterion.csv`) were not available when this document was generated; "
+                "rerun `python deliverables/build_all.py` after they are pushed.")
+    N = numbers_e()
+    out = [
+        "Track E asked whether the two papers that were implemented, Gunnarson et al. [@GUN] (observation study) and Mecanna et al. [@MEC] (PPO recipe), would close the gap to the planner. Everything is in the buoyancy model at the main weight, 2M PPO steps per run, pre-registered in `docs/EVAL_PROTOCOL.md` before any training. Configurations were selected on validation maps only; the final models were evaluated once on the fresh maps 500000 to 500199 (200 maps).",
+        "**Final comparison on the fresh maps.**\n\n" + e_final_table() + "\n\n" + cap("Track E final results on fresh maps 500000-500199 (main weight)")[1] + f"\n\nTime and energy are means on the {N['E_NCOMMON']} maps every method solves; energy/straight is the per-map ratio on maps both solve; RL is mean ± std over training seeds (best tuned: 5 seeds; others 3).",
+        "**Observation study (Gunnarson).** " + f"Flow-blind {N['E_A']}, with the local current {N['E_B']}, full observation {N['E_C']}. The ordering is the same as in [@GUN] (flow information helps reaching the goal), but the steps are small compared with their 39% to 99.9%. Adding the local current to the flow-blind agent raises success by {N['E_BA']} points, but the paired objective $J$ is slightly worse ($J$ ratio {N['E_BA_J']}); it also uses more energy (energy/straight {N['E_B_ER']} vs {N['E_A_ER']}). Full vs local current: success +{N['E_CB']} points, $J$ ratio {N['E_CB_J']} (no significant difference on $J$). Probable reasons for the weaker effect, **not tested**: currents exceed the glider speed only in parts of our maps, our steps last 10 minutes, and walls end episodes.",
+        "**Tuning (Mecanna).** Six configurations were tried on validation maps; the table lists them with the pre-registered test: a hypothesis about the glide is supported only if the validation glide moves outside 22 to 24 degrees *and* the return gain exceeds the reference's seed std.\n\n" + e_tuning() + "\n\n" + cap("Track E tuning configurations on validation maps and the pre-registered hypothesis test")[1],
+        f"No configuration moved the glide: every mean glide is between {N['E_GL_MIN']} and {N['E_GL_MAX']} degrees (action midpoint 23.0). The best configuration (`tune_std`, initial action std 0.37) gains {N['E_STD_GAIN']} validation return, less than the reference's seed std of {N['E_REF_STD']}. **None of the three hypotheses from Track D was supported by these tests**: H1 weak glide signal (`shape10`), H2 action scaling (`gain3`, `std`), H3 untuned PPO (`clip01`, `ent`, `mecanna`). This contradicts \"a quick hyper-parameter fix\"; it does not rule the hypotheses out at larger scale (longer training, other algorithms), which was not tried.",
+        "**Pre-registered verdicts on the fresh maps.**\n\n" + e_verdicts() + "\n\n" + cap("Track E pre-registered comparisons on paired maps")[1],
+        f"The best tuned RL (success {N['E_BEST']}) is better than the untuned full-observation agent on the objective ($J$ ratio {N['E_TUNED_J']}), but it is still worse than the energy-aware planner with the same information (success {N['E_PL_DS']} points, $J$ ratio {N['E_PL_J']}) and not significantly different from straight-line or the compensated heuristic on $J$. The time-optimal planner also beats it.",
+        "**Glide diagnostics and the glide-learned criterion.** Two extra diagnostics were pre-registered. `split`: RL controls only the glide, the heading comes from the compensated rule. `discrete`: 13 heading levels times the planner's 5 glide levels. A pre-registered test, \"glide learned\", asks whether the mean glide changes by at least 3 degrees between energy weights 0 and 4 and the objective is no worse than the compensated rule.\n\n" + e_criterion() + "\n\n" + cap("Glide-learned criterion (Hayes gate)")[1] +
+        f"\n\nBoth diagnostics fail the criterion: the glide changed by only {N['E_D_SPLIT']} degrees (split) and {N['E_D_DISC']} degrees (discrete). Moreover, `split` is *worse* than the compensated rule whose heading it uses (success {N['E_SPLIT_DS']} points, $J$ ratio {N['E_SPLIT_J']}): even with steering removed, PPO picked glides worse than a one-line local rule. **Because the criterion failed, the multi-objective method of Hayes et al. [@HAYES] (one policy conditioned on the energy weight) was NOT applied.** It is listed as a next step, not as implemented: a preference input cannot help a policy that does not use its glide.",
+    ]
     return "\n\n".join(out)
+
+def numbers_e():
+    N = {}
+    r = lambda m: e.row(m)
+    N["E_NCOMMON"] = str(int(r("rl_best").n_common_maps)) if r("rl_best") is not None else TBD
+    for k, m in (("A", "obs_a_goal"), ("B", "obs_b_goalcur"), ("C", "obs_c_full"), ("BEST", "rl_best")):
+        N["E_" + k] = (pct(r(m).success_mean) + " ± " + f(r(m).success_std * 100, 1)) if r(m) is not None else TBD
+    jr = lambda p: f"{f(p.J_ratio_mean,3)} (CI {f(p.J_ratio_ci_lo,3)} to {f(p.J_ratio_ci_hi,3)})" if p is not None else TBD
+    dp = lambda p: f"{f(p.success_diff*100,1)} (CI {f(p.success_diff_ci_lo*100,1)} to {f(p.success_diff_ci_hi*100,1)})" if p is not None else TBD
+    N["E_A_ER"] = f(r("obs_a_goal").energy_ratio_mean, 2) if r("obs_a_goal") is not None else TBD
+    N["E_B_ER"] = f(r("obs_b_goalcur").energy_ratio_mean, 2) if r("obs_b_goalcur") is not None else TBD
+    N["E_BA"], N["E_BA_J"] = dp(e.pair("obs_b_goalcur", "obs_a_goal")), jr(e.pair("obs_b_goalcur", "obs_a_goal"))
+    N["E_CB"], N["E_CB_J"] = dp(e.pair("obs_c_full", "obs_b_goalcur")), jr(e.pair("obs_c_full", "obs_b_goalcur"))
+    N["E_TUNED_J"] = jr(e.pair("rl_best", "obs_c_full"))
+    p = e.pair("rl_best", "planner_energy")
+    N["E_PL_DS"] = f(abs(p.success_diff) * 100, 1) + f" (CI {f(p.success_diff_ci_lo*100,1)} to {f(p.success_diff_ci_hi*100,1)})" if p is not None else TBD
+    N["E_PL_J"] = jr(p)
+    q = e.pair("diag_split", "compensated")
+    N["E_SPLIT_DS"], N["E_SPLIT_J"] = dp(q), jr(q)
+    v = e.v
+    if v is not None:
+        t = v[v.config.str.startswith("tune_")]
+        N["E_GL_MIN"], N["E_GL_MAX"] = f(v[v.config.str.startswith(("tune_", "obs_c"))].glide_mean_deg.min(), 1), f(v[v.config.str.startswith(("tune_", "obs_c"))].glide_mean_deg.max(), 1)
+        ref = v[v.config == "obs_c_full"].iloc[0]
+        N["E_REF_STD"] = f(ref.val_return_std, 2)
+        N["E_STD_GAIN"] = f(t[t.config == "tune_std"].iloc[0].delta_return_vs_ref, 2) if "delta_return_vs_ref" in t.columns else TBD
+    else:
+        N["E_GL_MIN"] = N["E_GL_MAX"] = N["E_REF_STD"] = N["E_STD_GAIN"] = TBD
+    c = e.c
+    if c is not None:
+        for k, m in (("E_D_SPLIT", "split"), ("E_D_DISC", "discrete")):
+            rr = c[c["mode"] == m]; N[k] = f(rr.iloc[0].glide_diff_deg, 2) if len(rr) else TBD
+    else:
+        N["E_D_SPLIT"] = N["E_D_DISC"] = TBD
+    return N
 
 # ------------------------------------------------------------------ numbers
 def numbers():
@@ -330,6 +444,9 @@ def numbers():
     N["N_TESTS_SHORT"] = f"{nt} tests pass" if nt else "tests pass"
     N["TRACKE_STATUS"] = ("is reported in Section 5.7" if csv("e_summary.csv") is not None else
                           "was still running when this document was generated; its results appear in Section 5.7 as TBD until the report is regenerated")
+    N.update(numbers_e())
+    for k, m in (("E_PL_S", "planner_energy"), ("E_ST_S", "straight"), ("E_CO_S", "compensated")):
+        N[k] = pct(e.row(m).success_mean) if e.row(m) is not None else TBD
     return N
 
 # ------------------------------------------------------------------ assemble
@@ -337,26 +454,25 @@ def assemble() -> str:
     text = TMPL.read_text()
     N = numbers()
     tables = {"T_PAPERS": t_papers, "T_PARAMS": t_params, "T_RECIPE": t_recipe, "T_MAIN": t_main, "T_VERDICTS": t_verdicts,
-              "T_GYRE": t_gyre, "T_TRADE": t_trade, "T_GLIDE": t_glide, "T_LEGACY": t_legacy, "T_SANITY": t_sanity, "T_TRACKE": t_tracke}
+              "T_GYRE": t_gyre, "T_IMPL": t_impl, "T_TRADE": t_trade, "T_GLIDE": t_glide, "T_LEGACY": t_legacy, "T_SANITY": t_sanity, "T_TRACKE": t_tracke}
     caps = {"T_PAPERS": "What each paper contributed to this project", "T_PARAMS": "Parameters of the buoyancy-pump energy model: sourced versus assumed",
             "T_RECIPE": "Training recipe: lessons from Mecanna et al. and Gunnarson et al. and what was used", "T_MAIN": "Headline results, buoyancy model, fresh test split (main weight)",
             "T_VERDICTS": "Pre-registered comparisons of RL with each baseline (paired maps)", "T_GYRE": "Held-out double gyre (descriptive)",
             "T_TRADE": "Time-energy sweep: success, time, energy and mean glide by energy weight", "T_GLIDE": "Glide angle used by each method",
-            "T_LEGACY": "Legacy energy model (Track A) results", "T_SANITY": "Sanity checks of the buoyancy model against numbers in two papers"}
+            "T_LEGACY": "Legacy energy model (Track A) results", "T_IMPL": "The papers that were implemented: what they do, what we did, what did not work", "T_SANITY": "Sanity checks of the buoyancy model against numbers in two papers"}
     tab_no = {}
+    TABC[0] = 0
     def sub_table(m):
         k = m.group(1)
         if k == "T_TRACKE":
             return tables[k]()
-        tab_no[k] = len(tab_no) + 1
+        n, c = cap(caps[k]); tab_no[k] = n
         body = tables[k]()
-        # split trailing notes after the pipe table
         head, _, rest = body.partition("\n\n")
-        cap = f"Table: Table {tab_no[k]}. {caps[k]}"
-        return f"{cap}\n\n{head}\n\n{rest}" if False else f"{head}\n\n{cap}" + (f"\n\n{rest}" if rest else "")
+        return f"{head}\n\n{c}" + (f"\n\n{rest}" if rest else "")
     # pandoc: caption line goes after the table ("Table: caption")
     text = re.sub(r"@@(T_[A-Z]+)@@", sub_table, text)
-    text = text.replace("@@TAB_RECIPE@@", str(tab_no.get("T_RECIPE", "?")))
+    text = text.replace("@@TAB_RECIPE@@", str(tab_no.get("T_RECIPE", "?"))).replace("@@TAB_IMPL@@", "Table " + str(tab_no.get("T_IMPL", "?")))
     for k, v in N.items():
         text = text.replace(f"@@{k}@@", v)
     # figure numbering

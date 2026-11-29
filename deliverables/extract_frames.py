@@ -3,7 +3,7 @@ from pathlib import Path
 import imageio.v2 as imageio
 from common import RES, ASSETS
 
-DEMOS = ["demo_3way_val10006", "demo_heldout_gyre_test100000", "demo_rl_failure_val10000"]
+DEMOS = ["e_demo_val10006", "demo_3way_val10006", "demo_heldout_gyre_test100000", "demo_rl_failure_val10000"]
 
 
 def main():

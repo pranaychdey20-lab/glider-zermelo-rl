@@ -24,11 +24,11 @@ The legacy model had energy about equal to hotel power times time, so energy tra
 
 **6. Did RL beat the planner?**
 
-No. With the same information (the 11x11 coarse map), the energy-aware planner had 90.0% success vs 69.4% for RL; success difference -20.6 points (CI -27.1 to -14.3); objective ratio RL/planner 1.15 (CI 1.15 to 1.26).
+No. On the final fresh maps (500000 to 500199) with the same information (the 11x11 coarse map), the energy-aware planner had 87.5% success vs 67.5% ± 2.9 for the best tuned RL (5 seeds); success difference -20.0 (CI -26.4 to -13.7) points; objective ratio RL/planner 1.171 (CI 1.164 to 1.240). On the earlier Track D split: planner 90.0% vs RL 69.4%.
 
 **7. Did RL beat anything?**
 
-It beat straight-line on success (69.4% vs 63.0%; 6.4 points (CI 3.2 to 9.8)), but it used more energy (energy ratio 1.10) so straight-line is better on the weighted objective (ratio 1.04 (CI 1.02 to 1.06)). Against the local compensated heuristic there is no significant difference on the objective (1.02 (CI 0.98 to 1.04)).
+Tuned RL beat straight-line (57.5%) and the compensated heuristic (54.5%) on success (67.5% ± 2.9), but it uses more energy, so on the weighted objective it is not significantly different from either (see report Table 14). On the earlier Track D split straight-line was better on the objective (ratio 1.04 (CI 1.02 to 1.06)).
 
 **8. Is the comparison fair?**
 
@@ -36,11 +36,11 @@ RL and the planner see the same 11x11 coarse map and local current, the planner 
 
 **9. Why did RL fail?**
 
-Diagnosis from saved logs: RL's mean glide stayed 22.9 to 23.4 degrees at every weight (the action-range midpoint is 23.0), and validation success plateaued at once. The causes were not tested separately; they are likely a weak glide signal in the reward, small PPO steps and a large map input.
+RL's mean glide stayed 22.9 to 23.4 degrees at every weight (the action-range midpoint is 23.0) and validation success plateaued at once. Track E tested three hypotheses with six tuning configurations (weak glide signal, action scaling, untuned PPO): none moved the glide (mean glide 22.7 to 23.3 degrees) and none was supported. Two diagnostics also failed the glide-learned criterion (glide changed 0.24 and 0.30 degrees between weights 0 and 4, needs 3). The deeper cause is not known; larger-scale training or other algorithms were not tried.
 
 **10. Is more training the answer?**
 
-Not by itself: in the earlier legacy model a 6M-step run did worse than 2M steps because PPO became unstable; learning-rate decay and a KL limit helped modestly.
+Not by itself: in the earlier legacy model a 6M-step run did worse than 2M steps because PPO became unstable; learning-rate decay and a KL limit helped modestly. Longer training in the buoyancy model was not tried.
 
 **11. How do you know the results are not luck?**
 
@@ -48,11 +48,11 @@ Test maps were pre-registered and used once; methods run on identical (paired) m
 
 **12. What did you take from Gunnarson and Mecanna?**
 
-From Gunnarson: the reward form with progress shaping, the observation study (blind vs local current vs full) and the expectation that RL stays behind a planner that knows the flow. From Mecanna: the PPO recipe (observation normalisation, learning-rate decay, target KL 0.02, best checkpoint on validation maps) and a strong local-information baseline.
+From Gunnarson: the reward form with progress shaping, the observation study (flow-blind 56.3% ± 2.8, plus local current 60.8% ± 4.6, full 64.8% ± 2.3; same direction as the paper, much smaller effect) and the expectation that RL stays behind a planner that knows the flow. From Mecanna: the PPO recipe (observation normalisation, learning-rate decay, target KL 0.02, best checkpoint on validation maps), six tuning configurations (none moved the glide) and a strong local-information baseline.
 
-**13. Which papers did you read in full?**
+**13. Which papers did you read in full, and which did you implement?**
 
-Leonard and Graver, Gunnarson et al., Mecanna et al., Braghin et al.; Yang et al. only in the parts used. Every other paper only through its abstract or record page.
+Read in full: Leonard and Graver, Gunnarson et al., Mecanna et al., Braghin et al.; Yang et al. only in the parts used. Every other paper only through its abstract or record page. Implemented: Leonard and Graver (glide physics), Gunnarson (observation study) and Mecanna (PPO recipe), with Yang supporting the energy model.
 
 **14. What is novel?**
 
@@ -60,6 +60,6 @@ Not the idea of RL for gliders (several papers exist). What I can claim is an op
 
 **15. What would you do next, and what are the limits?**
 
-Test the diagnosis (reward rescaling, bigger KL step, CNN on the map), try residual RL on the planner, add a forecast-error test, and calibrate against sea-trial data. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km.
+Longer training or a CNN on the map, residual RL on the planner, a forecast-error test, and the multi-objective method of Hayes et al., which I deliberately did not apply because the pre-registered glide-learned criterion failed. Calibrate against sea-trial data. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km.
 
 Held-out double gyre (extra): RL 91.9% vs planner 98.0%; the double gyre is easier for every method.

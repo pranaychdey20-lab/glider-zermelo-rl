@@ -38,32 +38,37 @@ python run_all.py
 This reads the saved results in `results/` (no training, no trained model) and rewrites `results/summary*.csv`, `results/b_*.csv` and everything in `results/figures/` (PNG, GIF, MP4). It ends by printing the paths of the demo animations. Training and re-evaluation are separate, slow options (`--evaluate`, `--full`, `--evaluate-b`); do not run them in a demo.
 
 ## 4. Live demo: the 3-way animation for a map seed you choose
-The committed small model `results/models/main_s0.zip` (training seed 0, earlier "legacy" energy model) can be replayed against the baselines on any map. About 10 seconds.
+The final tuned RL agent (buoyancy energy model, 1.4 MB per seed) is committed as `results/models/e_best_tune_std_s0.zip` (also `_s1` to `_s4`, each with a `_vecnorm.npz`; the config is `results/models/e_best_tune_std_config.yaml`). Replay it against the straight line and the energy-aware planner on any map; about 15 to 40 seconds:
 ```
-python -m glider_rl.animate --map 10006 --methods straight planner_time rl --rl-run results/models/main_s0.zip --out results/figures/my_demo
+python -m glider_rl.animate --config results/models/e_best_tune_std_config.yaml --map 10006 --methods straight planner_energy rl --rl-run results/models/e_best_tune_std_s0.zip --out results/figures/my_demo
 ```
-(Windows: put it on one line, or use the backtick `` ` `` at line ends in PowerShell.) It writes `results/figures/my_demo.gif` and `results/figures/my_demo.mp4`; double-click either file to play it. Try other seeds, for example `--map 10010` or `--map 10003`. Seeds 10000 to 10099 are the validation maps. Colours: red = straight-line, orange = time-optimal planner, purple = energy-aware planner, green = RL (PPO).
+(Windows: put it on one line, or use the backtick `` ` `` at line ends in PowerShell.) It writes `results/figures/my_demo.gif` and `results/figures/my_demo.mp4`; double-click either file to play it. Try other seeds, for example `--map 10010` or `--map 10003` (seeds 10000 to 10099 are the validation maps), or another training seed with `--rl-run results/models/e_best_tune_std_s1.zip`. Colours: red = straight-line, orange = time-optimal planner, purple = energy-aware planner, green = RL (PPO).
 
 Held-out double gyre (a field type the model never saw in training):
 ```
-python -m glider_rl.animate --map 100000 --kind double_gyre --methods straight planner_time rl --rl-run results/models/main_s0.zip --out results/figures/my_gyre_demo
+python -m glider_rl.animate --config results/models/e_best_tune_std_config.yaml --map 100000 --kind double_gyre --methods straight planner_energy rl --rl-run results/models/e_best_tune_std_s1.zip --out results/figures/my_gyre_demo
 ```
-Pre-made versions need no command at all: `results/figures/demo_3way_val10006.mp4`, `demo_heldout_gyre_test100000.mp4`, `demo_rl_failure_val10000.mp4` (a map where RL fails).
+Pre-made versions need no command at all: `results/figures/e_demo_val10006.mp4` (buoyancy model, the command above), and the earlier legacy-model clips `demo_3way_val10006.mp4`, `demo_heldout_gyre_test100000.mp4`, `demo_rl_failure_val10000.mp4` (a map where RL fails).
 
 ## 5. Switching the energy model (legacy / buoyancy)
-The default is `energy_model: legacy` (constant speed, energy = hotel load x time + turning). The buoyancy-pump model is selected by the config file `configs/buoyancy.yaml`:
+The default is `energy_model: legacy` (constant speed, energy = hotel load x time + turning). The buoyancy-pump model is selected by a config file; `configs/buoyancy.yaml` is the plain one and `results/models/e_best_tune_std_config.yaml` is the one the tuned model was trained with (use that one whenever you load a model). The legacy model is replayed with the small committed model, without `--config`:
+```
+python -m glider_rl.animate --map 10006 --methods straight planner_time rl --rl-run results/models/main_s0.zip --out results/figures/my_legacy_demo
+```
+and the buoyancy model without RL (no model needed):
 ```
 python -m glider_rl.animate --config configs/buoyancy.yaml --map 10006 --methods straight planner_time planner_energy --out results/figures/my_buoyancy_demo
 ```
-Here the glider can also choose its glide angle (18.9 to 27.2 degrees); the planners do, and the straight line flies the nominal glide. Important:
-- The committed model `main_s0.zip` was trained with the legacy model and does not fit the buoyancy observation, so do not add `rl` with `--config configs/buoyancy.yaml`. Buoyancy-model RL models are not committed (they are git-ignored); their results are in `results/b_*.csv` and the figures `results/figures/b_*.png`.
-- The animation script has no style for the `compensated` baseline; use `straight`, `planner_time`, `planner_energy` (and `rl` for the legacy model only).
-- Any single number can be overridden: `--set a.b=value` is available for training/evaluation commands; see `configs/default.yaml` for all parameters.
+In the buoyancy model the glider also chooses its glide angle (18.9 to 27.2 degrees); the planners and the tuned RL agent do, and the straight line flies the nominal glide. Important:
+- A model only works with the energy model and observation it was trained with: `main_s0.zip` with no `--config` (legacy), `e_best_tune_std_s*.zip` with `e_best_tune_std_config.yaml` (buoyancy). A mismatch raises a shape error.
+- The animation script has no style for the `compensated` baseline; use `straight`, `planner_time`, `planner_energy` (and `rl`).
+- Any single number can be overridden in training and evaluation commands with `--set a.b=value`; see `configs/default.yaml` for all parameters.
 
 ## 6. How to read the output figures (in `results/figures/`)
 | file | what it shows | how to read it |
 |---|---|---|
 | `demo_*.gif / .mp4` | Top-down map: current speed in blue, streamlines in grey, start (dot), goal (gold star), each controller's track in a colour | A track that reaches the star is a success; a track that circles an eddy is a failure; the side panel gives time and energy |
+| `e_fresh2.png` | Final Track E results on the second fresh split: success, time and energy for the baselines, the three observation variants and the tuned RL | The planner is highest; the RL bars are level with straight-line and compensated on the objective |
 | `b_results_main.png` | Buoyancy model, fresh test maps: success, time, energy, energy relative to straight line | Higher success is better; lower time and energy are better; bars with error bars are RL over 5 seeds |
 | `b_pareto.png` | Time (x) against energy (y) for each method at different energy weights | Closer to the lower left is better; the planner traces a curve (a real trade-off); the RL points cluster |
 | `b_results_gyre.png` | Same as the main chart on the held-out double gyre | Easier field; planner still best |
@@ -74,10 +79,10 @@ Here the glider can also choose its glide angle (18.9 to 27.2 degrees); the plan
 Numbers behind every figure: `results/b_summary.csv` (buoyancy), `results/summary.csv` (legacy). Honest reading of the results: `docs/HANDOFF.md`.
 
 ## 7. A 2-minute demo script (what to click and say)
-1. (0:00) Open `results/figures/demo_3way_val10006.mp4` (or run the section 4 command). Say: "A glider moves at about a quarter of a metre per second; the blue is current, as fast as the glider in places."
-2. (0:20) Play it. Say: "Red points at the goal and is captured by an eddy. Orange is a classical planner that knows the map. Green is the learned policy."
+1. (0:00) Open `results/figures/e_demo_val10006.mp4` (or run the section 4 command). Say: "A glider moves at about a quarter of a metre per second; the blue is current, as fast as the glider in places."
+2. (0:20) Play it. Say: "Red points at the goal and is captured by an eddy. Purple is a classical planner. Green is the learned policy."
 3. (0:50) Change the seed: run the section 4 command with `--map 10010`. Say: "Same code, a new random ocean; I did not tune on this map."
-4. (1:10) Open `results/figures/b_results_main.png`. Say: "On 200 fresh maps the planner with the same information is best; RL beats the straight line on success but uses more energy."
+4. (1:10) Open `results/figures/b_results_main.png`. Say: "Planner with the same information is best (87.5% success); tuned RL reaches 67.5%, beats the straight line on success, but on the energy-weighted objective it is level with it. Use `results/figures/e_fresh2.png` for the final split."
 5. (1:35) Open `results/figures/b_pareto.png`. Say: "The planner trades time for energy by gliding shallower; RL never learned the glide control. It is a negative result and a simulation, not validated on a real glider."
 6. (1:55) If asked how to rerun: "`python run_all.py` rebuilds all figures from saved results in about a minute."
 
@@ -85,7 +90,7 @@ Numbers behind every figure: `results/b_summary.csv` (buoyancy), `results/summar
 - `ModuleNotFoundError: glider_rl`: run `pip install -e . --no-deps` from the repository root, with the virtual environment active.
 - `ModuleNotFoundError` for another package: `pip install -r requirements.txt` again.
 - `KeyError: 'compensated'` from `animate`: that baseline has no animation style; drop it from `--methods`.
-- RL model does not load or shape mismatch: you used `--config configs/buoyancy.yaml` with the legacy model `main_s0.zip`; remove `--config` or remove `rl` (section 5).
+- RL model does not load or shape mismatch: the model and the config do not belong together (section 5): `main_s0.zip` needs no `--config`; `e_best_tune_std_s*.zip` needs `--config results/models/e_best_tune_std_config.yaml`.
 - The MP4 does not play: open the `.gif` instead (any browser plays it); the MP4 needs a normal video player.
 - Slow or hung training/evaluation: you probably ran `--evaluate` or `--full`; stop with Ctrl+C and run plain `python run_all.py`.
 - Windows path errors: use forward slashes in the `--out` and `--rl-run` arguments, as above.
