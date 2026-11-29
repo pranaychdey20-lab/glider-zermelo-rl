@@ -33,7 +33,8 @@ python -m glider_rl.animate --config results/models/e_best_tune_std_config.yaml 
 | RL (b) + local current | 3 | 60.8 +/- 4.6% [54.3, 67.0] | 1.19 | 24.5 (seed std 1.7) |
 | RL (c) full (= Track D) | 3 | 64.8 +/- 2.3% [59.0, 70.3] | 1.10 | 23.0 (seed std 0.2) |
 | RL best tuned (`tune_std`, c + initial std 0.37) | 5 | 67.5 +/- 2.9% [61.5, 73.0] | 1.10 | 23.3 (seed std 0.4) |
-DIAG_ROWS
+| diagnostic `split` (RL glide only, heading = compensated rule) | 3 | 50.0 +/- 0.0% [43.3, 56.8] | 1.14 | 23.1 (seed std 0.5) |
+| diagnostic `discrete` (13 x 5 levels) | 3 | 65.5 +/- 2.6% [59.2, 71.5] | 1.10 | 23.0 (seed std 0.2) |
 
 ### Verdicts (pre-registered rules)
 - **Best RL vs energy-aware planner: the planner is better.**
@@ -60,7 +61,7 @@ DIAG_ROWS
   - H2 action scaling (`gain3`, `std`): not supported.
   - H3 untuned PPO (`clip01`, `ent`, `mecanna`): not supported.
   - These small fixes do not help. That does not rule out the hypotheses at larger scale (longer training, other algorithms).
-- **Glide diagnostics** (addendum): DIAG_TEXT
+- **Glide diagnostics** (addendum): `split` is worse than the compensated rule whose heading it uses: success -4.5 points (CI -7.0 to -2.5), J ratio 1.055 (CI 1.044-1.064). So PPO's glide choices are worse than the local rule's even when it has nothing else to learn. `discrete` is not significantly different from compensated on J (1.032, CI 0.998-1.067) and loses to the planner (success -22.0 points, J 1.183). Neither changes its glide with the energy weight (`results/e_glide_criterion.csv`).
 - **Hayes et al. 2022: not applied.** The pre-registered "glide learned" criterion failed (`results/e_glide_criterion.csv`): the mean glide changed by only 0.24 deg (split) and 0.30 deg (discrete) between energy weights 0 and 4, against the 3 deg threshold.
 
 ### Not done
