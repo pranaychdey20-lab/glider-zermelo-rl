@@ -1,5 +1,7 @@
 # HANDOFF
 
+**Papers behind the build.** Four papers are implemented: Leonard & Graver 2001 (glide physics), Gunnarson et al. 2021 (observation study, comparison with a global planner), Mecanna et al. 2025 (fair local baseline, PPO recipe) and Johannink et al. 2019 (residual RL). Yang 2022 and Rudnick & Cole 2011 only supply parameters and calibration numbers. Hayes 2022, Zhang 2025, Braghin 2026 and the rest of `literature/` are read or related only. Details: `docs/WHAT_EACH_PAPER_DID.md`.
+
 Track I2 (residual RL hybrid, final, 2026-11-29) and Track I (its 1-seed preliminary) are the newest work and come first; Track E, Track D and the Track A handoff follow unchanged below it.
 
 ## Track I2: Residual RL (hybrid), 3-5 seeds, 2M steps (2026-11-29, last updated 14:15 UTC) - FINAL residual result

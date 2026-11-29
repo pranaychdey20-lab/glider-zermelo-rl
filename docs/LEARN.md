@@ -1,5 +1,7 @@
 # LEARN: teaching notes, one section per stage
 
+**Papers behind the build.** Four papers are implemented: Leonard & Graver 2001 (glide physics), Gunnarson et al. 2021 (observation study, comparison with a global planner), Mecanna et al. 2025 (fair local baseline, PPO recipe) and Johannink et al. 2019 (residual RL). Yang 2022 and Rudnick & Cole 2011 only supply parameters and calibration numbers. Hayes 2022, Zhang 2025, Braghin 2026 and the rest of `literature/` are read or related only. Details: `docs/WHAT_EACH_PAPER_DID.md`.
+
 ## Stage 0: setup
 
 **What was built.** A Python package `glider_rl` (in `src/`), a config file `configs/default.yaml` that holds every number the code uses, a test folder, and a virtual environment with numpy/scipy/gymnasium/stable-baselines3/torch. Nothing is hard-coded: change the YAML (or pass `key=value` overrides) and the whole pipeline follows.
