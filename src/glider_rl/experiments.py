@@ -96,6 +96,12 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
         runs += [Run(f"i_res_r{r:g}_s{s}", s, I_RESIDUAL + I_CONSIST + w, "i_res", config=bc) for s in range(n_seeds)]
         if r != 1.0:
             runs.append(Run(f"i_cons_r{r:g}_s0", 0, I_CONSIST + ["ppo.log_std_init=-1.0"] + w, "i_cons", config=bc))
+    # Track I2 (EVAL_PROTOCOL.md Track I2 entry): same residual setup, 3 seeds x weights 0/1/4, longer budget.
+    for s in range(n_seeds):
+        for r in (0.0, 1.0, 4.0):
+            wt, we = pareto_weights(r)
+            runs.append(Run(f"i2_res_r{r:g}_s{s}", s, I_RESIDUAL + I_CONSIST + [f"env.reward.w_time={wt}", f"env.reward.w_energy={we}"],
+                            "i2_res", config=bc))
     return runs
 
 
@@ -145,7 +151,7 @@ def launch(runs: list[Run], parallel: int, timesteps: int | None) -> None:
 def main() -> None:
     """CLI entry point."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto", "e_obs", "e_tune", "e_diag", "e_diag_w", "i_res", "i_cons",
+    ap.add_argument("--group", nargs="*", default=["main"], choices=["main", "pareto", "ablations", "long", "stable", "b_main", "b_pareto", "e_obs", "e_tune", "e_diag", "e_diag_w", "i_res", "i_cons", "i2_res",
                              *[f"e_best_{k}" for k in E_TUNE]])
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--timesteps", type=int, default=None, help="override ppo.total_timesteps")

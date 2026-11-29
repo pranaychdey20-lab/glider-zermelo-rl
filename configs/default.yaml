@@ -98,6 +98,7 @@ splits:                    # fixed BEFORE looking at any results
   fresh: [400000, 400199]     # Track D buoyancy study: final test split, evaluated once per final model
   fresh2: [500000, 500199]    # Track E: final test split, evaluated once per final model
   fresh3: [700000, 700199]    # Track I: final test split (residual RL), evaluated once per final model
+  fresh4: [800000, 800199]    # Track I2: final test split (residual RL, 3 seeds), evaluated once per final model
 
 planner:
   grid_spacing_m: 1000.0
