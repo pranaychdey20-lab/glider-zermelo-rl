@@ -54,7 +54,9 @@ def runs_avail() -> list[tuple[str, float, int]]:
     for s in range(5):
         for r in (RATIOS if s < 3 else (1.0,)):
             name = f"i2_res_r{r:g}_s{s}"
-            if (RUNS / name / "val_model.zip").exists():
+            # finished runs only (model.zip); after the pre-registered cutoff ('--cut') also unfinished
+            # runs with a validation checkpoint
+            if (RUNS / name / "model.zip").exists() or ("--cut" in sys.argv and (RUNS / name / "val_model.zip").exists()):
                 out.append((name, r, s))
     return out
 
