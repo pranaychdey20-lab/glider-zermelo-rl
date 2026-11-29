@@ -46,7 +46,7 @@ def job(args):
 
 if __name__ == "__main__":
     jobs = [(int(m), we, mu) for we in (1.0, 4.0) for mu in (0.0,) for m in MAPS]
-    with Pool(4) as p:
+    with Pool(2) as p:
         res = p.map(job, jobs, chunksize=2)
     rows = []
     for we in (1.0, 4.0):
