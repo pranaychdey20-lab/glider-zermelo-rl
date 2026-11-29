@@ -2,6 +2,7 @@
 Run: python deliverables/build_deck.py"""
 from __future__ import annotations
 from pathlib import Path
+import re
 from pptx import Presentation
 from pptx.util import Inches, Pt, Emu
 from pptx.dml.color import RGBColor
@@ -54,6 +55,16 @@ def card(slide, x, y, w, h, title, body, fill=LIGHT, tcolor=NAVY, size=16, bsize
     return sh
 
 
+SECS = [6, 18, 20, 26, 26, 20, 20, 26, 24, 20, 16, 30, 18, 18, 6, 6]   # seconds per main slide, total 300
+CLOCK = [0, 0]
+
+
+def stamp(sec):
+    a, b = CLOCK[0], CLOCK[0] + sec
+    CLOCK[0] = b
+    return f"[{a // 60}:{a % 60:02d}-{b // 60}:{b % 60:02d}] "
+
+
 def new(title, dark=False, notes="", section=None):
     s = prs.slides.add_slide(LAY)
     if dark:
@@ -67,6 +78,10 @@ def new(title, dark=False, notes="", section=None):
         for r in p.runs:
             r.font.size = Pt(30); r.font.bold = True; r.font.name = HEAD; r.font.color.rgb = WHITE if dark else NAVY
     t.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+    notes = re.sub(r"^\[\d+:\d+-\d+:\d+\]\s*", "", notes)
+    if not title.startswith("Appendix") and CLOCK[1] < len(SECS):
+        notes = stamp(SECS[CLOCK[1]]) + notes
+        CLOCK[1] += 1
     s.notes_slide.notes_text_frame.text = notes
     return s
 
@@ -209,28 +224,55 @@ tb(s, 8.6, 1.6, 4.2, 4.8, [[("Planner: ", {"bold": True, "color": NAVY}), "shall
 source(s, "Figure: results/figures/b_pareto.png. Common maps only; RL = 3 seeds per weight.")
 
 # 11 --------------------------------------------------------------- diagnosis
-s = new("Why RL lost: it never learned the glide control", notes="[4:06-4:34] The planner changes its glide by about eight degrees with the energy weight. RL stays at the middle of the range, about 23 degrees. I tried six tuning configurations from Mecanna and Gunnarson and two diagnostics. None moved the glide; none of the three hypotheses was supported; the pre-registered glide-learned criterion failed, so I did not apply the multi-objective method of Hayes. That is a next step, not something I did.")
+s = new("The glide is hard to learn, and matters little at the main weight", notes="The planner changes its glide by about eight degrees with the energy weight; my RL policy stays at the middle of the range, about 23 degrees. My six tuning configurations did not move it. So I looked closer, on validation maps only. I found no bug in the action path. At the main weight a perfect glide is worth only about 1 to 3 percent of the objective, and the planner's lead is mostly route choice. The glide's learning signal is noise-dominated, and fixing the discount factor alone did not help. The multi-objective method of Hayes was not applied because my pre-registered glide-learned criterion failed.")
 g = [["Method", "Mean glide [deg]"]]
 for m, lab in (("planner_energy_r0", "Planner, weight ratio 0"), ("planner_energy_r4", "Planner, weight ratio 4"), ("rl_r0", "RL, weight ratio 0"), ("rl_r4", "RL, weight ratio 4"), ("rl_r16", "RL, weight ratio 16")):
     gg = b.glide(m); g.append([lab, f(gg.glide_mean_deg, 1) if gg is not None else TBD])
-table(s, g, 0.6, 1.7, 5.6, [3.8, 1.8], size=16, rowh=0.55)
-tb(s, 0.6, 5.2, 5.6, 1.4, "Midpoint of the glide range: 23.0°", size=20, color=ORANGE, bold=True, font=HEAD)
-tb(s, 6.6, 1.6, 6.2, 2.4, [[("What was tried (Track E)", {"bold": True, "color": NAVY, "size": 20})],
-                           "• Six PPO configurations: clip, entropy, initial std, small nets, shaping ×10, glide gain",
-                           f"• Mean glide {N['E_GL_MIN']} to {N['E_GL_MAX']}° in every one",
-                           "• None of the three hypotheses supported"], size=16)
-card(s, 6.6, 4.1, 6.2, 2.6, "Glide-learned criterion failed", [f"Glide changed only {N['E_D_SPLIT']}° (split) and {N['E_D_DISC']}° (discrete) between weights 0 and 4 (needs 3°).", "So Hayes et al. (multi-objective RL) was NOT applied: a next step."], size=16)
-source(s, "Source: results/b_glide.csv, e_val_configs.csv, e_glide_criterion.csv. Causes at larger scale (longer training, other algorithms) were not tested.")
+table(s, g, 0.6, 1.6, 5.6, [3.8, 1.8], size=16, rowh=0.5)
+tb(s, 0.6, 4.8, 5.6, 0.6, "Midpoint of the glide range: 23.0°", size=20, color=ORANGE, bold=True, font=HEAD)
+tb(s, 0.6, 5.5, 5.6, 1.3, f"Six tuning configurations: mean glide {N['E_GL_MIN']} to {N['E_GL_MAX']}° in every one. Glide changed {N['E_D_SPLIT']}° and {N['E_D_DISC']}° between weights 0 and 4 (needs 3°); so I did not apply Hayes et al.", size=15)
+if BR.gtext("docs/GLIDE_IDEAS.md") is not None:
+    card(s, 6.6, 1.6, 6.2, 5.1, "A closer look (validation maps only)", [
+        "• No bug in the action path",
+        "• Perfect glide is worth only about 1-3% of the objective at the main weight",
+        "• The planner's lead is mostly route choice, not glide",
+        "• The glide's learning signal is noise-dominated (about 200,000+ steps for one reliable gradient)",
+        "• Fixing the discount alone did not help (0.18° vs 3° needed)"], size=16)
+else:
+    card(s, 6.6, 1.6, 6.2, 5.1, "A closer look", ["TBD: docs/GLIDE_IDEAS.md not available"], size=16)
+source(s, "Source: results/b_glide.csv, e_val_configs.csv, e_glide_criterion.csv, docs/GLIDE_IDEAS.md, results/h_*.csv. Longer training and other algorithms were not tried.")
+
+# 11b -------------------------------------------------------------- residual RL
+s = new("Follow-up: residual RL (rule + learned correction)", notes="My next experiment follows Johannink 2019: a rule, the current-compensated heading and glide, proposes the action and the policy only learns a bounded correction. It targets the noisy glide signal because the rule already supplies a sensible glide. The slide is filled from the result files; if they are missing it says TBD, and the outcome, whether my pre-registered criteria were met, is read from those files.")
+tb(s, 0.6, 1.3, 12.1, 0.5, "Hybrid: the rule proposes, the policy corrects (Johannink et al. 2019).", size=18, color=TEAL, bold=True, font=HEAD)
+ifiles = sorted(RES.glob("i_*.csv"))
+if not ifiles:
+    card(s, 0.6, 2.0, 12.1, 3.0, "TBD", ["Results from results/i_*.csv are not available yet.", "The outcome (criteria met or not) is read from those files when the deck is regenerated."], fill=RGBColor(0xFD, 0xEF, 0xE3), size=22)
+else:
+    import pandas as pd
+    d = pd.read_csv(ifiles[0]).head(7)
+    cols = list(d.columns)[:6]
+    rows = [[str(c) for c in cols]] + [[f(v, 3) if isinstance(v, float) else str(v) for v in r[cols]] for _, r in d.iterrows()]
+    cw = 12.1 / len(cols)
+    table(s, rows, 0.6, 1.9, 12.1, [cw] * len(cols), size=13, rowh=0.45)
+    outc = []
+    for fp in ifiles:
+        dd = pd.read_csv(fp)
+        for c in dd.columns:
+            if re.search(r"criteri|met$|pass|verdict|learned|supported", c, re.I):
+                outc.append(f"{fp.name} / {c}: " + ", ".join(str(x) for x in dd[c].tolist()[:6]))
+    tb(s, 0.6, 5.7, 12.1, 1.2, "Outcome (from the files): " + (" | ".join(outc) if outc else "see docs/EVAL_PROTOCOL.md for the criteria"), size=16, color=NAVY, bold=True)
+source(s, "Source: results/i_*.csv, docs/WHAT_EACH_PAPER_DID.md. Generated; nothing estimated.")
 
 # 12 --------------------------------------------------------------- conclusion
-s = new("Honest conclusion and limitations", notes="[4:34-4:50] Tuned RL reaches 67.5 percent against 87.5 for the planner with the same information. It beats the naive heading on success, but on the energy-weighted objective it is level with straight and compensated. It never learned the glide. The simulation is 2-D with synthetic currents and a partly assumed energy model, with no real-glider validation.")
-card(s, 0.6, 1.6, 6.0, 4.9, "What I found", [f"Tuned RL {N['E_BEST']} vs planner {N['E_PL_S']}, straight {N['E_ST_S']}, compensated {N['E_CO_S']}", "Level with straight and compensated on the weighted objective", "Observation study: same direction as Gunnarson, small effect", "Glide never learned; no hypothesis supported", "Hayes not applied: criterion failed"], size=17)
+s = new("Honest conclusion and limitations", notes="Tuned RL reaches 67.5 percent against 87.5 for the planner with the same information. It beats the naive heading on success, but on the energy-weighted objective it is level with straight and compensated. It never learned the glide, and a closer look shows the glide is worth little at the main weight. The simulation is 2-D with synthetic currents and a partly assumed energy model, with no real-glider validation.")
+card(s, 0.6, 1.6, 6.0, 4.9, "What I found", [f"Tuned RL {N['E_BEST']} vs planner {N['E_PL_S']}, straight {N['E_ST_S']}, compensated {N['E_CO_S']}", "Level with straight and compensated on the weighted objective", "Observation study: same direction as Gunnarson, small effect", "Glide never learned; little to gain at the main weight; planner's lead is mostly route choice", "Hayes not applied: my criterion failed"], size=17)
 card(s, 6.9, 1.6, 5.9, 4.9, "Limits", ["2-D reduced model", "Synthetic currents", "Energy model partly assumed", "No real-glider validation", "No mission range (no battery source read)"], fill=RGBColor(0xFD, 0xEF, 0xE3), size=17)
 
 # 13 --------------------------------------------------------------- next
 s = new("What I would do next", notes="[4:50-4:56] Fix the glide signal, then combine planner and RL, and only then the multi-objective method.")
-card(s, 0.6, 1.7, 3.9, 4.4, "Fix the glide signal", ["Longer training, CNN on the map", "Then Hayes et al.: one policy for all weights (next step, not done)"], size=20)
-card(s, 4.7, 1.7, 3.9, 4.4, "Combine", ["Residual RL on top of the planner", "Forecast-error test"], size=22)
+card(s, 0.6, 1.7, 3.9, 4.4, "Fix the glide signal", ["Longer training, CNN on the map", "Hayes et al.: one policy for all weights (not done)"], size=20)
+card(s, 4.7, 1.7, 3.9, 4.4, "Combine", ["More residual-RL variants (hybrid)", "Look-ahead idea of Zhang 2025: found with its code, not read in full, not implemented"], size=20)
 card(s, 8.8, 1.7, 3.9, 4.4, "Make it real", ["Calibrate with sea-trial data", "Mission range from battery data"], size=22)
 
 # 14 --------------------------------------------------------------- references
@@ -249,7 +291,7 @@ s = new("Appendix A1: evaluation protocol", notes="Appendix. Splits and statisti
 pic(s, ASSETS / "diag_eval_protocol.png", 0.6, 1.6, w=12.1)
 tb(s, 0.6, 5.7, 12.1, 1.0, "Paired maps; 95% bootstrap CIs over maps; RL as mean ± std over training seeds; test maps used once.", size=18)
 
-s = new("Appendix A1b: Track D headline (first fresh split)", notes="Appendix.")
+s = new("Appendix A1b: buoyancy-model headline (first fresh split)", notes="Appendix.")
 mt = main_table(b); table(s, [mt[0]] + [r for r in mt[1:] if not r[0].startswith("Random")], 0.6, 1.6, 12.1, [3.7, 2.9, 1.4, 1.9, 2.2], size=15, rowh=0.62, hl=5)
 source(s, "Source: results/b_summary.csv. Fresh maps 400000-400199, buoyancy model, RL = untuned-recipe full observation, 5 seeds.")
 
@@ -257,7 +299,7 @@ s = new("Appendix A2: held-out double gyre", notes="Appendix.")
 mt = main_table(b, "b_gyre"); table(s, mt, 0.6, 1.6, 12.1, [3.7, 2.9, 1.4, 1.9, 2.2], size=15, rowh=0.62, hl=5)
 source(s, "Source: results/b_summary.csv, condition b_gyre. Field never seen in training.")
 
-s = new("Appendix A3: legacy energy model (Track A)", notes="Appendix.")
+s = new("Appendix A3: my first (legacy) energy model", notes="Appendix.")
 lt = BR.t_legacy().split("\n\n")[0].splitlines()
 rows = [[c.strip() for c in l.strip("|").split("|")] for i, l in enumerate(lt) if i != 1]
 table(s, rows, 0.6, 1.6, 12.1, [2.8, 3.3, 1.2, 1.5, 1.6, 1.7], size=13, rowh=0.62)
@@ -268,10 +310,6 @@ tb(s, 0.6, 1.6, 12.1, 4.8, ["• Leonard & Graver Table II reproduced within 1.6
                             "• Independent Petrel-L cycle within about 4 to 9%.", "• Energy per km 10.7% below Yang Fig. 10a at nominal glide (fitted, not independent).",
                             "• Trade-off survives polar, depth and pump-share changes; vanishes at a 3.5 W hotel load.", "• This is a check against numbers in two papers, not a validation against a real glider."], size=20, space=12)
 source(s, "Source: results/buoyancy_sanity.csv, buoyancy_sensitivity.csv.")
-
-s = new("Appendix A5: look-ahead state trial (Zhang 2025): TBD", notes="Appendix. In progress; no claims.")
-card(s, 0.6, 1.7, 12.1, 3.2, "TBD", ["A trial of the look-ahead state idea of Zhang et al. 2025 is in progress.", "It will be added only if it succeeds; no result and no claim is made here."], fill=RGBColor(0xFD, 0xEF, 0xE3), size=22)
-source(s, "No data yet. Not part of the results of this report.")
 
 out = DEL / "Presentation.pptx"
 prs.save(out)

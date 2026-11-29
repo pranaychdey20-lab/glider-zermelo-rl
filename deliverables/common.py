@@ -34,7 +34,7 @@ def ci(lo, hi, nd=1, pct=False) -> str:
 
 
 class B:
-    """Track D (buoyancy model) results on the fresh split 400000-400199."""
+    """Buoyancy-model results on the fresh split 400000-400199."""
     def __init__(self):
         self.s = csv("b_summary.csv")
         self.p = csv("b_paired.csv")
@@ -107,3 +107,14 @@ def md_table(tab: list[list[str]], align=None) -> str:
     L = ["| " + " | ".join(head) + " |", "| " + " | ".join(sep) + " |"]
     L += ["| " + " | ".join(r) + " |" for r in body]
     return "\n".join(L)
+
+
+def sanitize(text: str) -> str:
+    """Replace internal stage labels from source documents by plain descriptions."""
+    for a, b in (("Track A", "my first model"), ("Track D", "the buoyancy study"), ("Track E", "the tuning study"),
+                 ("Track H", "the glide analysis"), ("Track I", "the residual-RL study"), ("Track G", "the glide analysis")):
+        text = text.replace(a, b)
+    import re
+    text = re.sub(r"\bour\b", "my", text); text = re.sub(r"\bOur\b", "My", text)
+    text = re.sub(r"\bwe\b", "I", text); text = re.sub(r"\bWe\b", "I", text)
+    return text

@@ -1,10 +1,10 @@
 # Q&A preparation: 15 likely questions
 
-Answers are short and grounded in the results files; numbers are generated.
+Answers are short, written in my own voice, and grounded in the results files; numbers are generated.
 
 **1. What is the project in one sentence?**
 
-A simulation study of whether a learned (PPO) policy can steer an underwater glider through synthetic ocean currents faster and with less energy than straight-line steering and classical planners. It is not validated against a real glider.
+I studied, in simulation, whether a learned (PPO) policy can steer an underwater glider through synthetic ocean currents faster and with less energy than straight-line steering and classical planners. It is not validated against a real glider.
 
 **2. Why a glider and why currents?**
 
@@ -16,19 +16,19 @@ From a stream function psi, with u = dpsi/dy and v = -dpsi/dx, so the flow is di
 
 **4. What is the energy model, and is it real?**
 
-Cycle-averaged buoyancy-pump model: steady-glide speed from Leonard and Graver, cycle energy as hotel power times time plus fixed plus pump energy (structure from Yang et al.). Parts are sourced, parts are assumed (pump share, net buoyancy, turning cost). It is checked against numbers in two papers, not against a real glider.
+A cycle-averaged buoyancy-pump model: steady-glide speed from Leonard and Graver, cycle energy as hotel power times time plus fixed plus pump energy (structure from Yang et al.). Parts are sourced, parts are assumed (pump share, net buoyancy, turning cost). I checked it against numbers in two papers, not against a real glider.
 
-**5. Why did you replace the first energy model?**
+**5. Why did you replace your first energy model?**
 
-The legacy model had energy about equal to hotel power times time, so energy tracked time and there was no real trade-off. The buoyancy model makes a steeper glide faster but costlier per kilometre.
+My first (legacy) model had energy about equal to hotel power times time, so energy tracked time and there was no real trade-off. The buoyancy model makes a steeper glide faster but costlier per kilometre.
 
 **6. Did RL beat the planner?**
 
-No. On the final fresh maps (500000 to 500199) with the same information (the 11x11 coarse map), the energy-aware planner had 87.5% success vs 67.5% ± 2.9 for the best tuned RL (5 seeds); success difference -20.0 (CI -26.4 to -13.7) points; objective ratio RL/planner 1.171 (CI 1.164 to 1.240). On the earlier Track D split: planner 90.0% vs RL 69.4%.
+No. On the final fresh maps (500000 to 500199) with the same information (the 11x11 coarse map), the energy-aware planner had 87.5% success vs 67.5% ± 2.9 for my best tuned RL (5 seeds); success difference -20.0 (CI -26.4 to -13.7) points; objective ratio RL/planner 1.171 (CI 1.164 to 1.240). On my earlier split: planner 90.0% vs RL 69.4%.
 
 **7. Did RL beat anything?**
 
-Tuned RL beat straight-line (57.5%) and the compensated heuristic (54.5%) on success (67.5% ± 2.9), but it uses more energy, so on the weighted objective it is not significantly different from either (see report Table 14). On the earlier Track D split straight-line was better on the objective (ratio 1.04 (CI 1.02 to 1.06)).
+My tuned RL beat straight-line (57.5%) and the compensated heuristic (54.5%) on success (67.5% ± 2.9), but it uses more energy, so on the weighted objective it is not significantly different from either (report Table 14). On my earlier split straight-line was better on the objective (ratio 1.04 (CI 1.02 to 1.06)).
 
 **8. Is the comparison fair?**
 
@@ -36,11 +36,11 @@ RL and the planner see the same 11x11 coarse map and local current, the planner 
 
 **9. Why did RL fail?**
 
-RL's mean glide stayed 22.9 to 23.4 degrees at every weight (the action-range midpoint is 23.0) and validation success plateaued at once. Track E tested three hypotheses with six tuning configurations (weak glide signal, action scaling, untuned PPO): none moved the glide (mean glide 22.7 to 23.3 degrees) and none was supported. Two diagnostics also failed the glide-learned criterion (glide changed 0.24 and 0.30 degrees between weights 0 and 4, needs 3). The deeper cause is not known; larger-scale training or other algorithms were not tried.
+Its mean glide stayed 22.9 to 23.4 degrees at every weight (the action-range midpoint is 23.0) and validation success plateaued at once. Six tuning configurations (weak glide signal, action scaling, untuned PPO) did not move the glide (mean glide 22.7 to 23.3 degrees), and two diagnostics failed my glide-learned criterion (glide changed 0.24 and 0.30 degrees between weights 0 and 4, needs 3). A closer look: I found no bug in the action path; at the main weight a perfect glide is worth only about 1 to 3% of the objective; the planner's lead over RL is mostly route choice, not glide; the glide's learning signal is noise-dominated (roughly 189,000 to 356,000 steps for one reliable gradient, while PPO updates on 2,048); and fixing the discount factor alone did not help (the glide moved 0.18 degrees between energy weights 0 and 4; I needed 3).
 
 **10. Is more training the answer?**
 
-Not by itself: in the earlier legacy model a 6M-step run did worse than 2M steps because PPO became unstable; learning-rate decay and a KL limit helped modestly. Longer training in the buoyancy model was not tried.
+Not by itself: with my first model a 6M-step run did worse than 2M steps because PPO became unstable; learning-rate decay and a KL limit helped modestly. Longer training in the buoyancy model was not tried.
 
 **11. How do you know the results are not luck?**
 
@@ -52,7 +52,7 @@ From Gunnarson: the reward form with progress shaping, the observation study (fl
 
 **13. Which papers did you read in full, and which did you implement?**
 
-Read in full: Leonard and Graver, Gunnarson et al., Mecanna et al., Braghin et al.; Yang et al. only in the parts used. Every other paper only through its abstract or record page. Implemented: Leonard and Graver (glide physics), Gunnarson (observation study) and Mecanna (PPO recipe), with Yang supporting the energy model.
+Read in full: Leonard and Graver, Gunnarson et al., Mecanna et al., Braghin et al.; Yang et al. only in the parts used. Every other paper only through its abstract or record page. Implemented: Leonard and Graver (glide physics), Gunnarson (observation study), Mecanna (PPO recipe) and, as the follow-up, Johannink (residual RL), with Yang supporting the energy model. I did not apply Hayes (my criterion failed) and did not implement Zhang (I only found the paper and its code).
 
 **14. What is novel?**
 
@@ -60,6 +60,6 @@ Not the idea of RL for gliders (several papers exist). What I can claim is an op
 
 **15. What would you do next, and what are the limits?**
 
-Longer training or a CNN on the map, residual RL on the planner, a forecast-error test, and the multi-objective method of Hayes et al., which I deliberately did not apply because the pre-registered glide-learned criterion failed. Calibrate against sea-trial data. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km.
+Residual RL (a hybrid of a rule and a learned correction; status: TBD: the residual-RL experiment has no result files yet; report Section 5.9 will be filled from results/i_*.csv.), longer training or a CNN on the map, a forecast-error test, and, only once the glide is learned, the multi-objective method of Hayes et al. Calibrate against sea-trial data. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km.
 
 Held-out double gyre (extra): RL 91.9% vs planner 98.0%; the double gyre is easier for every method.

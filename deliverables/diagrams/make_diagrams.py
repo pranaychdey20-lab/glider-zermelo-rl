@@ -90,7 +90,7 @@ def rl_pipeline():
 def eval_protocol():
     fig, ax = canvas(11, 3.6)
     items = [("train\nseeds 0–9999\n(sampled each reset)", "#E3F4F4"), ("validation\n10000–10099\nchoose checkpoint,\nconfiguration", "#FFF3E6"),
-             ("fresh test (Track D)\n400000–400199\nevaluated once", LIGHT), ("fresh test (Track E)\n500000–500199\nevaluated once", LIGHT),
+             ("fresh test 1 (buoyancy study)\n400000–400199\nevaluated once", LIGHT), ("fresh test 2 (observation study)\n500000–500199\nevaluated once", LIGHT),
              ("held-out field\ndouble gyre\n(never trained on)", "#F3E8F6")]
     for i, (t, c) in enumerate(items):
         box(ax, 0.2 + i * 2.15, 1.3, 2.0, 1.6, t, fc=c, fs=9.5)

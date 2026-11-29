@@ -8,7 +8,7 @@ An underwater glider crosses tens of kilometres of ocean at about 0.25 to 0.3 m/
 
 The problem is a Zermelo navigation problem (shortest-time travel of a vehicle through a flow) with a second objective, energy. The work compares four families of controllers on identical, held-out, randomly generated current maps: a straight-line heading, a local current-compensated heuristic, a Dijkstra grid planner, and a reinforcement-learning (RL) policy trained with Proximal Policy Optimization (PPO) [1]. Everything is reproducible on a CPU laptop from the repository. **This is a simulation study. Nothing in it is validated against a real glider.**
 
-The work was done in tracks. Track A built the simulator, the baselines and the RL pipeline with a simple "legacy" energy model. Track D replaced the energy model by a buoyancy-pump model and added a glide-angle action, with a pre-registered evaluation on a fresh map split. Track E (observation study and glide-focused tuning) is reported in Section 5.7.
+I did the work in stages, and the report follows them in order. (1) I first built the simulator, the baseline controllers and the RL pipeline with a simple energy model (hotel power times time plus a turning cost, which I call the "legacy" model). (2) Because that model gave no real time-energy trade-off, I replaced it by a physics-informed buoyancy-pump model with the glide angle as a second action, and evaluated everything again on a fresh map split. (3) I then ran an observation study and tuned the learning method. (4) Finally I diagnosed why the learned policy does not use the glide control and started a follow-up experiment, residual RL (a hybrid of a rule plus a learned correction, Section 5.9). The observation study and tuning is reported in Section 5.7.
 
 ## Literature review
 
@@ -25,11 +25,11 @@ The repository's literature folder lists 30 papers (`literature/papers_table.md`
 | :--- | :--- | :--- | :--- |
 | Leonard & Graver 2001 [2] | Model-based feedback control of gliders; steady-glide force balance, glide polar, feasibility condition. | Glide polar shape, $v_h(\gamma)$, constant-speed 2-D justification (code check against its Table II). | Full text |
 | Yang et al. 2022 [6] | Net buoyancy and pitch matching; cycle energy with hotel load, pump and fixed parts; range per energy. | Pitch limits (glide range), cycle-energy structure, Fig. 10a calibration, hotel load range. | Parts used (not all sections) |
-| Gunnarson et al. 2021 [3] | RL (V-RACER) for a fixed-speed swimmer in a cylinder wake; observation study: flow-blind 39.4%, vorticity 47.2%, velocity 99.9%; compared with an optimal-control planner. | Observation-study design; relative-position idea; x10 reward-shaping scale (tested in Track E); RL vs global planner expectation. | Full text |
+| Gunnarson et al. 2021 [3] | RL (V-RACER) for a fixed-speed swimmer in a cylinder wake; observation study: flow-blind 39.4%, vorticity 47.2%, velocity 99.9%; compared with an optimal-control planner. | Observation-study design; relative-position idea; x10 reward-shaping scale (tested in my tuning study); RL vs global planner expectation. | Full text |
 | Mecanna et al. 2025 [4] | Critical assessment of RL for microswimmers: tuned PPO matches an analytic local "surfing" heuristic; Q-learning and A2C do not. | PPO recipe (obs normalisation, LR decay, target KL 0.02); compare with a local-information baseline; best checkpoint on validation; multiple seeds. | Full text |
 | Braghin et al. 2026 [5] | TD3 in a chaotic double gyre with five observation sets; velocity history best (about 71%), naive about 49%. | Same observation-study ordering; do not give global field parameters; double gyre as held-out field. | Full text |
 | Jing et al. 2025 [8] | Energy-optimised glider path planning comparing A*, MPC and RL; range-to-energy metric. | Motivation for an explicit glider energy metric and planner baselines. | Abstract only |
-| Zhang et al. 2025 [9] | PPO with a look-ahead state for Zermelo navigation when the agent is slower than the flow (code public). | Closest method match; context for what RL can do with extra information. | Abstract only |
+| Zhang et al. 2025 [9] | PPO with a look-ahead state for Zermelo navigation when the agent is slower than the flow (code public). | Related work only: I found the paper and its public code; not read in full and not implemented. | Abstract only |
 | Darvariu et al. 2026 [10] | Online MCTS navigation planner on real gliders, compared with straight-to-goal. | Real-world straight-line baseline context. | Abstract only |
 | Rudnick & Cole 2011 [7] | Glider sampling statistics; reference dive: 1000 m and back in 5.6 h over 5.3 km at 0.26 m/s. | Calibration of the drag scale and the reference glide angle. | Abstract numbers only |
 | Parfenyev 2026 [11] | Optimal navigation in 2-D flows: control theory against RL. | Expectation that local-sensing RL approaches but does not beat optimal control. | Abstract only |
@@ -41,14 +41,14 @@ Table: Table 1. What each paper contributed to this project
 
 Three of these papers were not only cited but *implemented*: Leonard and Graver [2] (glide physics, Section 2.4), Gunnarson et al. [3] (observation study, Section 3.5) and Mecanna et al. [4] (PPO recipe, Section 3.4), with Yang et al. [6] as supporting source for the energy model. Table 2 says, in plain words, what each does, what was implemented and what did not work or was not done. Hayes et al. [14] is listed there because it was *considered* and deliberately **not applied**, for the reason given in Section 5.7.
 
-| Paper | What the paper does (plain words) | What we implemented | What did NOT work / was not done |
+| Paper | What the paper does (plain words) | What I implemented | What did NOT work / was not done |
 | :--- | :--- | :--- | :--- |
 | **Leonard & Graver 2001** (glide physics) [2] | Derives how fast an underwater glider moves forward for a given glide angle from a lift/drag "polar". Steeper glide = faster but more pump strokes per km. | The steady-glide polar (ROGUE coefficients; their Table II reproduced within 1.6%). Calibrated to Spray (Rudnick & Cole). Combined with a cycle-energy model (structure from Yang 2022). The glide angle becomes a second action, 18.9-27.2 deg. | Coefficients are for an 11 kg lab vehicle; only the shape is used. Turning cost is 0. No battery capacity, so no mission range in km. |
-| **Gunnarson et al. 2021** (what the swimmer should sense) [3] | Trains RL swimmers that see (a) only the target's relative position, or that position plus (b) local flow velocity or (c) vorticity. Local velocity lifts success from 39% to 100%. Also: reward shaping scaled x10, relative (not absolute) position. | Their central observation study on our maps: (a) `goal` flow-blind, (b) `goal_current` + local current, (c) `full` (+ 5x5 patch, absolute position, coarse global map). 3 seeds each, 2M steps. The x10 shaping scale was tried as tuning config `shape10`. | Same order as the paper but small steps: success 56.3% (a), 60.8% (b), 64.8% (c). (b) beats (a) on success (+4.5 points, CI 2.0-7.0) but has a worse objective (J ratio 1.020, CI 1.004-1.035). (c) vs (b) and (c) vs (a): no significant J difference. x10 shaping: no effect (validation return 2.93 vs 2.89, within seed spread). Vorticity variant not run. |
-| **Mecanna et al. 2025** (how to make PPO work in flows) [4] | Benchmarks RL against a strong local heuristic ("surfing"). Shows PPO only matches it after careful tuning: obs normalisation, LR annealing, target KL 0.02, clip 0.1, entropy 0, separate small actor/critic, best agent kept, many seeds. | Track D: VecNormalize, LR decay, target KL 0.02, validation checkpoint selection, and the `compensated` local heuristic as the fair baseline. Track E: six documented tuning configs, chosen on validation only: clip 0.1, entropy 0.005, initial std 0.37, Mecanna nets (2x40 / 2x100) + clip 0.1, shaping x10, glide gain x3. The best (`tune_std`) got 5 seeds. | No config moved the glide off the action midpoint (22.8-23.3 deg vs 23.0). The best gain (+0.18 validation return) is below the reference's seed std (0.25). On the test maps the tuned RL reaches 67.5% vs the planner's 87.5% and does not beat straight-line or compensated on the objective. Separate actor/critic learning rates (paper: 1e-4 / 1e-3) were not tried. |
+| **Gunnarson et al. 2021** (what the swimmer should sense) [3] | Trains RL swimmers that see (a) only the target's relative position, or that position plus (b) local flow velocity or (c) vorticity. Local velocity lifts success from 39% to 100%. Also: reward shaping scaled x10, relative (not absolute) position. | Their central observation study on my maps: (a) `goal` flow-blind, (b) `goal_current` + local current, (c) `full` (+ 5x5 patch, absolute position, coarse global map). 3 seeds each, 2M steps. The x10 shaping scale was tried as tuning config `shape10`. | Same order as the paper but small steps: success 56.3% (a), 60.8% (b), 64.8% (c). (b) beats (a) on success (+4.5 points, CI 2.0-7.0) but has a worse objective (J ratio 1.020, CI 1.004-1.035). (c) vs (b) and (c) vs (a): no significant J difference. x10 shaping: no effect (validation return 2.93 vs 2.89, within seed spread). Vorticity variant not run. |
+| **Mecanna et al. 2025** (how to make PPO work in flows) [4] | Benchmarks RL against a strong local heuristic ("surfing"). Shows PPO only matches it after careful tuning: obs normalisation, LR annealing, target KL 0.02, clip 0.1, entropy 0, separate small actor/critic, best agent kept, many seeds. | In the buoyancy study: VecNormalize, LR decay, target KL 0.02, validation checkpoint selection, and the `compensated` local heuristic as the fair baseline. In the tuning study: six documented tuning configs, chosen on validation only: clip 0.1, entropy 0.005, initial std 0.37, Mecanna nets (2x40 / 2x100) + clip 0.1, shaping x10, glide gain x3. The best (`tune_std`) got 5 seeds. | No config moved the glide off the action midpoint (22.8-23.3 deg vs 23.0). The best gain (+0.18 validation return) is below the reference's seed std (0.25). On the test maps the tuned RL reaches 67.5% vs the planner's 87.5% and does not beat straight-line or compensated on the objective. Separate actor/critic learning rates (paper: 1e-4 / 1e-3) were not tried. |
 | **Hayes et al. 2022** (multi-objective RL, one policy for all weights) [14] | One policy, conditioned on the time/energy preference, traces a Pareto front. | **Not applied.** It was gated on a pre-registered "glide learned" test: glide changes by at least 3 deg between energy weights 0 and 4, and J is no worse than compensated. Both glide diagnostics failed it. | The glide moved only 0.24 deg (split) and 0.30 deg (discrete) between weights 0 and 4. A preference input cannot help a policy that does not use its glide. |
 
-Table: Table 2. The papers that were implemented: what they do, what we did, what did not work
+Table: Table 2. The papers I implemented: what they do, what I did, what did not work or was not done
 
 ### Gap and what can be claimed
 
@@ -101,7 +101,7 @@ where $\mathbf g$ is the ground velocity. A unit test shows the RK2 error in a s
 
 ## Steady-glide and buoyancy-pump energy model
 
-A real glider does not "fly" at a chosen speed; it changes its buoyancy and glides along a saw-tooth path. The model used in Track D follows Leonard and Graver [2] for the glide physics and Yang et al. [6] for the structure of the cycle energy.
+A real glider does not "fly" at a chosen speed; it changes its buoyancy and glides along a saw-tooth path. My buoyancy model follows Leonard and Graver [2] for the glide physics and Yang et al. [6] for the structure of the cycle energy.
 
 **Steady glide [2].** With drag $D=(K_{D0}+K_D\alpha^2)V^2$ and lift $L=K_L\alpha V^2$ at angle of attack $\alpha$, a steady glide at glide angle $\gamma$ satisfies $D=L\tan\gamma$, i.e.
 $$
@@ -123,7 +123,7 @@ with hotel power $P_h=0.5$ W, pump work against the hydrostatic pressure at dept
 
 ![Figure 3. Block diagram of the energy model and how it enters each control step.](assets/diag_energy_model.png){width=100%}
 
-**Legacy energy model and why it was replaced.** Track A used $e_{step}=(P_h+P_{turn}|\Delta h|/\pi)\,\Delta t$ with $P_h=0.5$ W, $P_{turn}=5$ W and constant speed 0.3 m/s. It is an assumption with no source. Energy then equals hotel power times time plus a turning term, so energy is almost perfectly correlated with time: any positive energy weight just discourages turning, and the Track A Pareto sweep showed no real time-energy trade-off (planner 44.4 to 44.5 kJ at every weight). It was replaced because a trade-off study needs an energy model in which flying differently costs energy differently. The legacy model remains in the code as `energy_model: legacy` (the default), pinned by a parity test, so all Track A results are reproducible.
+**Legacy energy model and why it was replaced.** My first model used $e_{step}=(P_h+P_{turn}|\Delta h|/\pi)\,\Delta t$ with $P_h=0.5$ W, $P_{turn}=5$ W and constant speed 0.3 m/s. It is an assumption with no source. Energy then equals hotel power times time plus a turning term, so energy is almost perfectly correlated with time: any positive energy weight just discourages turning, and the Pareto sweep I ran with it showed no real time-energy trade-off (planner 44.4 to 44.5 kJ at every weight). It was replaced because a trade-off study needs an energy model in which flying differently costs energy differently. The legacy model remains in the code as `energy_model: legacy` (the default), pinned by a parity test, so all results from my first model are reproducible.
 
 ## Sourced and assumed parameters
 
@@ -187,16 +187,16 @@ The policy is a PPO actor-critic (two hidden layers of 128 units, Gaussian actio
 | :--- | :--- | :--- |
 | Vectorised environments [4] | Yes | 8 environments, 256 steps each per rollout, batch 256, 10 epochs |
 | GAE, fixed-length rollouts [4] | Yes | $\gamma=0.99$, $\lambda=0.95$ (SB3 defaults) |
-| Observation normalisation [4] | Track D/E: yes; Track A: no | VecNormalize on observations only |
-| Learning-rate decay [4] | Yes (stable variant, Track D/E) | Linear decay to 0 from $3\times10^{-4}$ |
-| Target KL 0.02 [4] | Yes (stable variant, Track D/E) | Added after a 6M-step Track A run became unstable |
-| Clip 0.1 [4] | No (clip 0.2 kept); tested in Track E (`clip01`) | Selected on validation maps only |
-| Entropy coefficient 0 [4] | Yes | Tested 0.005 in Track E (`ent`) |
-| Separate small actor 2x40, critic 2x100 [4] | No (128x128); tested in Track E (`mecanna`) |  |
-| Deterministic evaluation, best checkpoint [4] | Yes (Track D/E, validation return every 200k steps) |  |
+| Observation normalisation [4] | Buoyancy study onward: yes; first model: no | VecNormalize on observations only |
+| Learning-rate decay [4] | Yes (stable variant, buoyancy study onward) | Linear decay to 0 from $3\times10^{-4}$ |
+| Target KL 0.02 [4] | Yes (stable variant, buoyancy study onward) | Added after a 6M-step run with the first model became unstable |
+| Clip 0.1 [4] | No (clip 0.2 kept); tested in my tuning study (`clip01`) | Selected on validation maps only |
+| Entropy coefficient 0 [4] | Yes | Tested 0.005 in my tuning study (`ent`) |
+| Separate small actor 2x40, critic 2x100 [4] | No (128x128); tested in my tuning study (`mecanna`) |  |
+| Deterministic evaluation, best checkpoint [4] | Yes (buoyancy study onward, validation return every 200k steps) |  |
 | Many seeds [4] | 5 seeds at the main weight, 3 elsewhere | Mecanna used 10 |
-| Careful hyper-parameter tuning [4] | Limited | Two sanity checks (Track A) and six pre-registered configurations (Track E) |
-| Reward shaping x10 [3] | Tested in Track E (`shape10`) | Dense terms multiplied by 10, terminal terms unchanged |
+| Careful hyper-parameter tuning [4] | Limited | Two sanity checks (first model) and six pre-registered configurations (tuning study) |
+| Reward shaping x10 [3] | Tested in my tuning study (`shape10`) | Dense terms multiplied by 10, terminal terms unchanged |
 | Relative (not absolute) position [3] | Dropped in study variants (a), (b); kept in main | Absolute position lets the agent see the walls |
 
 Table: Table 4. Training recipe: lessons from Mecanna et al. and Gunnarson et al. and what was used
@@ -205,7 +205,7 @@ Table: Table 4. Training recipe: lessons from Mecanna et al. and Gunnarson et al
 
 ## The observation study (Gunnarson et al.)
 
-Gunnarson et al. [3] found that a swimmer that senses only its position relative to the target reaches the target far less often than one that also senses the local velocity (flow-blind 39.4%, vorticity 47.2%, velocity 99.9% in their wake problem). Braghin et al. [5] report the same ordering in a double gyre (naive about 49% to velocity-history about 71%). Track E repeats the *design* of that study in our setting with three observation levels: (a) flow-blind (goal-relative entries plus time, energy and last glide), (b) (a) plus the local current, (c) the full Track D observation (local current, patch, position, coarse global map). Note that (c) adds three things to (b), so the study measures "blind vs local current vs everything", as in the source papers, not a one-factor ablation. Results are in Section 5.7.
+Gunnarson et al. [3] found that a swimmer that senses only its position relative to the target reaches the target far less often than one that also senses the local velocity (flow-blind 39.4%, vorticity 47.2%, velocity 99.9% in their wake problem). Braghin et al. [5] report the same ordering in a double gyre (naive about 49% to velocity-history about 71%). I repeated the *design* of that study in my setting with three observation levels: (a) flow-blind (goal-relative entries plus time, energy and last glide), (b) (a) plus the local current, (c) the full observation of the buoyancy study (local current, patch, position, coarse global map). Note that (c) adds three things to (b), so the study measures "blind vs local current vs everything", as in the source papers, not a one-factor ablation. Results are in Section 5.7.
 
 # Methodology
 
@@ -219,15 +219,15 @@ The code is a Python package (`src/glider_rl`): `fields.py` (stream-function map
 
 The protocol was written before any test result existed (`docs/EVAL_PROTOCOL.md`) and each new study was pre-registered with a fresh map split before its evaluation:
 
-* **Splits.** Train seeds 0 to 9999 (sampled at every reset). Validation seeds 10000 to 10099 for all design decisions and checkpoint selection. Test splits that were used once each: 100000 to 100199 and 200000 to 200199 (Track A), 400000 to 400199 (Track D, fresh), 500000 to 500199 (Track E, fresh). A held-out double gyre test uses the same seeds with the field forced to a double gyre.
+* **Splits.** Train seeds 0 to 9999 (sampled at every reset). Validation seeds 10000 to 10099 for all design decisions and checkpoint selection. Test splits that were used once each: 100000 to 100199 and 200000 to 200199 (first model), 400000 to 400199 (buoyancy model, fresh) and 500000 to 500199 (observation study and tuning, fresh). A held-out double gyre test uses the same seeds with the field forced to a double gyre.
 * **Paired maps.** All methods run the same maps. Time and energy are compared only on maps that all compared methods (and all RL seeds) solve, so averages are not biased by which maps each method fails.
 * **Seeds and statistics.** RL: 5 training seeds at the main weight, 3 at each other weight. Success: mean $\pm$ std over training seeds; 95% percentile bootstrap CI over maps (2000 resamples) of the seed-averaged per-map success [13]. Paired per-map ratios (time, energy, $J$) give CIs for method comparisons.
-* **Decision rule (Track D, pre-registered).** "RL beats X" only if the success-difference CI does not lie below 0 *and* the paired $J$-ratio CI lies entirely below 1; "X beats RL" if the success CI lies entirely below 0 or the $J$-ratio CI lies entirely above 1; otherwise "no significant difference". A genuine time-energy trade-off needs two weights A, B with the paired time ratio CI below 1 and the energy ratio CI above 1.
+* **Decision rule (pre-registered for the buoyancy study).** "RL beats X" only if the success-difference CI does not lie below 0 *and* the paired $J$-ratio CI lies entirely below 1; "X beats RL" if the success CI lies entirely below 0 or the $J$-ratio CI lies entirely above 1; otherwise "no significant difference". A genuine time-energy trade-off needs two weights A, B with the paired time ratio CI below 1 and the energy ratio CI above 1.
 * **Checkpoints.** The RL model evaluated is the checkpoint with the best validation return (checked every 200k steps and at the end); each final model is evaluated once on the fresh split.
 
 # Results and Discussion
 
-All numbers in this section are produced from the CSV files in `results/` by `deliverables/build_report.py`. Sections 5.1 to 5.4 use the Track D fresh split (seeds 400000 to 400199, 200 maps); Section 5.7 reports the final Track E study on a second fresh split (seeds 500000 to 500199), which holds the final numbers for the tuned RL agent. Both use the main weight $w_t=w_e=1$. Figures are from `results/figures/`. A value shown as TBD was not available when this document was generated.
+All numbers in this section are produced from the CSV files in `results/` by `deliverables/build_report.py`. Sections 5.1 to 5.4 use my first fresh split (seeds 400000 to 400199, 200 maps); Section 5.7 reports the observation study and tuning on a second fresh split (seeds 500000 to 500199), which holds the final numbers for the tuned RL agent. Both use the main weight $w_t=w_e=1$. Figures are from `results/figures/`. A value shown as TBD was not available when this document was generated.
 
 ## Headline comparison (buoyancy model)
 
@@ -244,7 +244,7 @@ Table: Table 5. Headline results, buoyancy model, fresh test split (main weight)
 
 Table notes: time and energy are means over the 91 maps every method solves; energy/straight is the per-map ratio on maps both solve; RL is mean $\pm$ std over 5 training seeds, CI is the map bootstrap. The planner and RL rows use the same coarse $11\times11$ map. The privileged planner on the true field reaches 94.0% success with energy/straight 0.92 (a separate, labelled experiment).
 
-![Figure 7. Headline results on the fresh split (Track D). Figure from `results/figures/b_results_main.png`.](../results/figures/b_results_main.png){width=100%}
+![Figure 7. Headline results on the fresh split (buoyancy study). Figure from `results/figures/b_results_main.png`.](../results/figures/b_results_main.png){width=100%}
 
 **Pre-registered verdicts.**
 
@@ -277,7 +277,7 @@ The double gyre is an easier field for every method. The ordering matches the ma
 
 ## Time-energy trade-off
 
-![Figure 8. Time-energy plane on common maps (Track D). Figure from `results/figures/b_pareto.png`.](../results/figures/b_pareto.png){width=95%}
+![Figure 8. Time-energy plane on common maps (buoyancy study). Figure from `results/figures/b_pareto.png`.](../results/figures/b_pareto.png){width=95%}
 
 | Family | $w_e/w_t$ | Success | Time [h] | Energy [kJ] | Mean glide [deg] |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -327,9 +327,9 @@ The evidence (from saved logs; the causes were **not** tested by a new experimen
 3. **Information is not the bottleneck.** With the same coarse map the planner reaches 90.0% success and with the true field 94.0%; RL with the coarse map reaches 69.4%, only about 11 points above the local heuristic.
 4. **Likely causes (untested).** The glide's effect on one 10-minute step's reward is small next to the progress shaping; the KL limit and learning-rate decay keep updates small; a plain MLP has to read 242 coarse-map entries; and compared with the legacy model (80 to 85% success) the larger observation and the 2-D action made learning harder.
 
-Track E (Section 5.7) tested these hypotheses with six tuning configurations and two diagnostics; none was supported.
+In Section 5.7 I tested these hypotheses with six tuning configurations and two diagnostics; none of those small fixes moved the glide. Section 5.8 gives a closer look at why.
 
-## Legacy-model results (Track A)
+## First model: results with the legacy energy model
 
 | Method | Test split success [95% CI] | Time [h] | Energy [kJ] | Energy / straight | Fresh split success |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -339,7 +339,7 @@ Track E (Section 5.7) tested these hypotheses with six tuning configurations and
 | RL (PPO, main) | 80.4% ± 2.7 [75.5%, 84.9%] | 24.9 | 46.5 | 0.994 | 82.4% ± 1.8 |
 | RL stable (exploratory) | 85.0% ± 2.6 [80.4%, 89.0%] | 24.4 | 45.3 | 0.973 | 85.6% ± 2.4 |
 
-Table: Table 10. Legacy energy model (Track A) results
+Table: Table 10. Results with my first (legacy) energy model
 
 Legacy energy model, 200 test maps (seeds 100000 to 199), fresh confirmatory split (200000 to 199). Time and energy are on maps every method solves; the stable row uses its own common-map set.
 
@@ -361,21 +361,21 @@ In the legacy model, RL beat the naive straight line (80.4% vs 65.5%) but not th
 | Petrel-L sea-trial average | cycle time at the same glide angle [min] | 326.512 | 340.000 | -4.0 | independent check (other glider) |
 | Petrel-L sea-trial average | horizontal speed [m/s] | 0.264 | 0.253 | 4.1 | independent check (other glider) |
 | Petrel-L Fig. 10a | range per energy at 0.5 W, Petrel-L glide [m/J] | 0.136 | 0.150 | -9.2 | E0 fitted to these points (not independent) |
-| Petrel-L Fig. 10a | range per energy at 0.5 W, our nominal glide [m/J] | 0.134 | 0.150 | -10.7 | E0 fitted to these points (not independent) |
+| Petrel-L Fig. 10a | range per energy at 0.5 W, my nominal glide [m/J] | 0.134 | 0.150 | -10.7 | E0 fitted to these points (not independent) |
 | Petrel-L Fig. 10a | range per energy at 1 W, Petrel-L glide [m/J] | 0.108 | 0.110 | -2.2 | E0 fitted to these points (not independent) |
-| Petrel-L Fig. 10a | range per energy at 1 W, our nominal glide [m/J] | 0.106 | 0.110 | -3.2 | E0 fitted to these points (not independent) |
+| Petrel-L Fig. 10a | range per energy at 1 W, my nominal glide [m/J] | 0.106 | 0.110 | -3.2 | E0 fitted to these points (not independent) |
 | Petrel-L Fig. 10a | range per energy at 2 W, Petrel-L glide [m/J] | 0.076 | 0.078 | -3.0 | E0 fitted to these points (not independent) |
-| Petrel-L Fig. 10a | range per energy at 2 W, our nominal glide [m/J] | 0.076 | 0.078 | -3.1 | E0 fitted to these points (not independent) |
+| Petrel-L Fig. 10a | range per energy at 2 W, my nominal glide [m/J] | 0.076 | 0.078 | -3.1 | E0 fitted to these points (not independent) |
 | Petrel-L Fig. 10a | range per energy at 3.5 W, Petrel-L glide [m/J] | 0.052 | 0.058 | -9.7 | E0 fitted to these points (not independent) |
-| Petrel-L Fig. 10a | range per energy at 3.5 W, our nominal glide [m/J] | 0.053 | 0.058 | -9.3 | E0 fitted to these points (not independent) |
+| Petrel-L Fig. 10a | range per energy at 3.5 W, my nominal glide [m/J] | 0.053 | 0.058 | -9.3 | E0 fitted to these points (not independent) |
 
 Table: Table 11. Sanity checks of the buoyancy model against numbers in two papers
 
 The model reproduces the Leonard and Graver Table II values within 1.6% (a code check), matches the Rudnick and Cole reference cycle by construction, agrees with the independent Petrel-L cycle of Yang et al. within about 4 to 9%, and sits 10.7% below Fig. 10a energy per kilometre at the nominal glide (this one is not independent, because $E_0$ was fitted to that figure). The trade-off between a steep and a shallow glide (about +22% speed for about +30% kJ/km) survives changes of the polar, the calibration speed, the depth and the pump share. It shrinks with hotel load (about +20% at 1 W, +8% at 2 W) and vanishes at 3.5 W (`results/buoyancy_sensitivity.csv`). This is a check against numbers in two papers, **not** a validation against a real glider.
 
-## Observation study and glide-focused tuning (Track E)
+## Observation study and tuning of the learning method
 
-Track E asked whether the two papers that were implemented, Gunnarson et al. [3] (observation study) and Mecanna et al. [4] (PPO recipe), would close the gap to the planner. Everything is in the buoyancy model at the main weight, 2M PPO steps per run, pre-registered in `docs/EVAL_PROTOCOL.md` before any training. Configurations were selected on validation maps only; the final models were evaluated once on the fresh maps 500000 to 500199 (200 maps).
+I asked whether the two papers that I implemented, Gunnarson et al. [3] (observation study) and Mecanna et al. [4] (PPO recipe), would close the gap to the planner. Everything is in the buoyancy model at the main weight, 2M PPO steps per run, pre-registered in `docs/EVAL_PROTOCOL.md` before any training. Configurations were selected on validation maps only; the final models were evaluated once on the fresh maps 500000 to 500199 (200 maps).
 
 **Final comparison on the fresh maps.**
 
@@ -392,17 +392,17 @@ Track E asked whether the two papers that were implemented, Gunnarson et al. [3]
 | Diagnostic `split` (RL glide only) | 3 | 50.0% ± 0.0 [43.3%, 56.8%] | 25.2 | 198.7 | 1.14 | 23.1 |
 | Diagnostic `discrete` (13 x 5 levels) | 3 | 65.5% ± 2.6 [59.2%, 71.5%] | 24.5 | 198.7 | 1.10 | 23.0 |
 
-Table: Table 12. Track E final results on fresh maps 500000-500199 (main weight)
+Table: Table 12. Final results on the fresh maps 500000-500199 (main weight)
 
 Time and energy are means on the 64 maps every method solves; energy/straight is the per-map ratio on maps both solve; RL is mean ± std over training seeds (best tuned: 5 seeds; others 3).
 
-**Observation study (Gunnarson).** Flow-blind 56.3% ± 2.8, with the local current 60.8% ± 4.6, full observation 64.8% ± 2.3. The ordering is the same as in [3] (flow information helps reaching the goal), but the steps are small compared with their 39% to 99.9%. Adding the local current to the flow-blind agent raises success by 4.5 (CI 2.0 to 7.0) points, but the paired objective $J$ is slightly worse ($J$ ratio 1.020 (CI 1.004 to 1.035)); it also uses more energy (energy/straight 1.19 vs 1.07). Full vs local current: success +4.0 (CI 0.5 to 7.8) points, $J$ ratio 0.991 (CI 0.967 to 1.010) (no significant difference on $J$). Probable reasons for the weaker effect, **not tested**: currents exceed the glider speed only in parts of our maps, our steps last 10 minutes, and walls end episodes.
+**Observation study (Gunnarson).** Flow-blind 56.3% ± 2.8, with the local current 60.8% ± 4.6, full observation 64.8% ± 2.3. The ordering is the same as in [3] (flow information helps reaching the goal), but the steps are small compared with their 39% to 99.9%. Adding the local current to the flow-blind agent raises success by 4.5 (CI 2.0 to 7.0) points, but the paired objective $J$ is slightly worse ($J$ ratio 1.020 (CI 1.004 to 1.035)); it also uses more energy (energy/straight 1.19 vs 1.07). Full vs local current: success +4.0 (CI 0.5 to 7.8) points, $J$ ratio 0.991 (CI 0.967 to 1.010) (no significant difference on $J$). Probable reasons for the weaker effect, **not tested**: currents exceed the glider speed only in parts of my maps, my steps last 10 minutes, and walls end episodes.
 
 **Tuning (Mecanna).** Six configurations were tried on validation maps; the table lists them with the pre-registered test: a hypothesis about the glide is supported only if the validation glide moves outside 22 to 24 degrees *and* the return gain exceeds the reference's seed std.
 
 | Configuration | Change | Val. return ± std | Val. success | Mean glide [deg] | Glide moved (outside 22-24)? | Gain > ref std? | Hypothesis supported? |
 | :--- | :--- | ---: | ---: | ---: | :--- | :--- | :--- |
-| obs_c_full | reference (Track D) | 2.89 ± 0.25 | 68.3% | 22.7 | - | - | - |
+| obs_c_full | reference (buoyancy-study agent) | 2.89 ± 0.25 | 68.3% | 22.7 | - | - | - |
 | tune_clip01 | clip_range=0.1 | 2.77 ± 0.25 | 68.0% | 23.1 | False | False | False |
 | tune_ent | ent_coef=0.005 | 2.72 ± 0.18 | 66.7% | 23.0 | False | False | False |
 | tune_std | log_std_init=-1.0 | 3.06 ± 0.43 | 68.7% | 23.2 | False | False | False |
@@ -410,9 +410,9 @@ Time and energy are means on the 64 maps every method solves; energy/straight is
 | tune_shape10 | dense_scale=10.0 | 2.93 ± 0.52 | 68.0% | 22.8 | False | False | False |
 | tune_gain3 | glide_action_gain=3.0 | 2.59 ± 0.31 | 66.3% | 23.3 | False | False | False |
 
-Table: Table 13. Track E tuning configurations on validation maps and the pre-registered hypothesis test
+Table: Table 13. Tuning configurations on validation maps and the pre-registered hypothesis test
 
-No configuration moved the glide: every mean glide is between 22.7 and 23.3 degrees (action midpoint 23.0). The best configuration (`tune_std`, initial action std 0.37) gains 0.18 validation return, less than the reference's seed std of 0.25. **None of the three hypotheses from Track D was supported by these tests**: H1 weak glide signal (`shape10`), H2 action scaling (`gain3`, `std`), H3 untuned PPO (`clip01`, `ent`, `mecanna`). This contradicts "a quick hyper-parameter fix"; it does not rule the hypotheses out at larger scale (longer training, other algorithms), which was not tried.
+No configuration moved the glide: every mean glide is between 22.7 and 23.3 degrees (action midpoint 23.0). The best configuration (`tune_std`, initial action std 0.37) gains 0.18 validation return, less than the reference's seed std of 0.25. **None of my three earlier hypotheses was confirmed by these small fixes**: H1 weak glide signal (`shape10`), H2 action scaling (`gain3`, `std`), H3 untuned PPO (`clip01`, `ent`, `mecanna`). These tests argue against a quick hyper-parameter fix, but they do not settle the question: Section 5.8 shows why the situation is more nuanced (at the main weight there is little to gain from the glide, and the learning signal is noisy). Longer training and other algorithms were not tried.
 
 **Pre-registered verdicts on the fresh maps.**
 
@@ -429,7 +429,7 @@ No configuration moved the glide: every mean glide is between 22.7 and 23.3 degr
 | RL (c) full vs RL (b) + local current | 4.0 [0.5, 7.8] | 1.06 | 0.94 | 0.991 [0.967, 1.010] | RL (c) full better (observation rule) |
 | RL (c) full vs RL (a) flow-blind | 8.5 [5.5, 11.8] | 0.98 | 1.02 | 1.000 [0.982, 1.018] | RL (c) full better (observation rule) |
 
-Table: Table 14. Track E pre-registered comparisons on paired maps
+Table: Table 14. Pre-registered comparisons on paired maps
 
 The best tuned RL (success 67.5% ± 2.9) is better than the untuned full-observation agent on the objective ($J$ ratio 0.967 (CI 0.952 to 0.986)), but it is still worse than the energy-aware planner with the same information (success 20.0 (CI -26.4 to -13.7) points, $J$ ratio 1.171 (CI 1.164 to 1.240)) and not significantly different from straight-line or the compensated heuristic on $J$. The time-optimal planner also beats it.
 
@@ -444,12 +444,51 @@ Table: Table 15. Glide-learned criterion (Hayes gate)
 
 Both diagnostics fail the criterion: the glide changed by only 0.24 degrees (split) and 0.30 degrees (discrete). Moreover, `split` is *worse* than the compensated rule whose heading it uses (success -4.5 (CI -7.0 to -2.5) points, $J$ ratio 1.055 (CI 1.044 to 1.064)): even with steering removed, PPO picked glides worse than a one-line local rule. **Because the criterion failed, the multi-objective method of Hayes et al. [14] (one policy conditioned on the energy weight) was NOT applied.** It is listed as a next step, not as implemented: a preference input cannot help a policy that does not use its glide.
 
+## A closer look at why the glide is not learned
+
+After the tuning study I looked more closely at why PPO ignores the glide control. This analysis used only validation maps 10000 to 10099 or analytic calculations; no test map was used. The write-up is `docs/GLIDE_IDEAS.md` and the numbers are in `results/h_*.csv`.
+
+1. **No bug in the action path.** I checked it by reading the code and by tabulating the action-to-physics map (`h_action_map.csv`): the policy output is not squashed, clipping the sampled action does not zero the gradient, and the map from action to glide angle, speed and power is linear or monotone and smooth. The policy also keeps exploring the glide (its noise does not collapse). One design point is worth knowing: action 0 is the middle of the range, 23.03 degrees, while the nominal glide is 20.67 degrees, so an untrained policy starts 2.4 degrees steeper than nominal; "stuck at 23 degrees" simply means "never moved from its starting point".
+
+2. **At the main weight there is little to gain from the glide.** In still water the best glide at weight 1 is the nominal one, and every glide between 18.9 and 23 degrees is within 0.9% of the best (table below). On the validation maps the glide choice is worth about 2.5% of the objective $J$ (1 to 3%). **The planner's lead over RL is mostly route choice, not glide:** the planner forced to fly RL's 23-degree glide even scores better on the training objective (return 6.57, success 92%) than the planner with a free glide (6.03, 88%). A perfect glide would therefore close at most a few percent of a gap that is mostly 20 points of success. At weights 0 and 4 the glide matters more (7 to 8% in still water), which is where learning it should be judged.
+
+3. **The glide gradient is noise-dominated.** In my signal-to-noise estimate (50 validation maps, 8 episodes each), one reliable (2-sigma, correct-sign) gradient for the glide needs roughly 189,000 to 356,000 steps at weight 1, while a PPO update uses 2,048 steps (8 environments times 256). The outcome of an episode (goal, wall, timeout) and the later steps' noise swamp the small per-step effect of the glide.
+
+4. **Training and evaluation optimise different things.** PPO maximises a discounted return with $\gamma=0.99$ (horizon about 100 steps) while episodes last 150 to 400 steps, so at weight 1 the best glide for PPO's objective is the fastest one (27.2 degrees) while the undiscounted objective I evaluate prefers the nominal glide. I tested the simplest fix, $\gamma=0.999$, in a glide-only proof of concept (the heading comes from the compensated rule; one seed, 1M steps, validation maps). **It did not help:** the glide changed by 0.18 degrees between energy weights 0 and 4 (control 0.41 degrees; the pre-registered criterion needed 3 degrees). Fixing the discount alone is not sufficient.
+
+**Still-water cost per kilometre versus glide** (from `h_stillwater.csv`; $J$ relative to the nominal glide):
+
+| Energy weight $w_e$ | Best glide [deg] | $J$ at 23 deg / $J$ at best glide |
+| :--- | ---: | ---: |
+| 0.00 | 27.2 | 1.072 |
+| 0.25 | 27.2 | 1.020 |
+| 1.00 | 20.7 | 1.009 |
+| 4.00 | 18.9 | 1.081 |
+| 16.00 | 18.9 | 1.121 |
+
+Table: Table 16. Still-water cost of the policy's starting glide (23 degrees) relative to the best glide
+
+| Discount $\gamma$ | Glide at $w_e=0$ [deg] | Glide at $w_e=4$ [deg] | Difference [deg] | Criterion (at least 3 deg) |
+| :--- | ---: | ---: | ---: | ---: |
+| 0.990 | 22.97 | 23.38 | 0.41 | not met |
+| 0.999 | 23.19 | 23.38 | 0.18 | not met |
+
+Table: Table 17. Proof of concept: does fixing the discount make PPO use the glide? (glide-only mode, one seed, 1M steps, validation maps)
+
+**What this means.** I found no bug; the glide matters little at the main weight; the learning signal for it is very noisy; and the discount mismatch is real but not sufficient. The ranked ideas in the write-up put a hybrid first: **residual RL on the current-compensated rule** [15], where the rule supplies a sensible state-dependent glide and the policy only learns a correction, followed by a discount-consistent reward and judging the glide at weights 0 and 4. A per-step glide cost would be a labelled ablation only. I tested none of these except the discount in this section; the first is Section 5.9.
+
+## Follow-up experiment: residual RL (hybrid)
+
+Residual RL [15] is a **hybrid** controller: a rule (here the current-compensated rule) proposes the action and a learned policy adds a bounded correction. It was the first idea in the ranking of Section 5.8. This section is generated from `results/i_*.csv` and from `docs/WHAT_EACH_PAPER_DID.md`.
+
+**TBD.** The residual-RL result files (`results/i_*.csv`) were not available when this document was generated. Rerun `python deliverables/build_all.py` after they are added; the tables and the outcome are read from those files, nothing is estimated here.
+
 ## Demonstrations
 
 Videos cannot play inside a Word document, so the figures below show still frames from the animations. The animation files are in `results/figures/` and `HOWTOUSE.md` gives the command for each.
 
 * **`e_demo_val10006`** (file `results/figures/e_demo_val10006.mp4` / `.gif`): the buoyancy model with the best tuned RL agent (`results/models/e_best_tune_std_s0.zip`, training seed 0) against the straight line and the energy-aware planner. Live command: `python -m glider_rl.animate --config results/models/e_best_tune_std_config.yaml --map 10006 --methods straight planner_energy rl --rl-run results/models/e_best_tune_std_s0.zip --out results/figures/my_demo`.
-* **`demo_3way_val10006`**, **`demo_heldout_gyre_test100000`**, **`demo_rl_failure_val10000`**: recorded earlier with the *legacy* energy model and the small committed model `results/models/main_s0.zip`; they are regenerated by `python run_all.py`.
+* **`demo_3way_val10006`**, **`demo_heldout_gyre_test100000`**, **`demo_rl_failure_val10000`**: recorded earlier with my first (legacy) energy model and the small committed model `results/models/main_s0.zip`; they are regenerated by `python run_all.py`.
 
 ![Figure 9. Frames of `e_demo_val10006` (start, middle, end), buoyancy model, best tuned RL (seed 0).](assets/frames/e_demo_val10006_montage.png)
 
@@ -464,7 +503,7 @@ Videos cannot play inside a Word document, so the figures below show still frame
 * **What is solid.** The simulator, the planner and the evaluation pipeline are tested (64 tests pass) and reproducible. A glide-angle trade-off exists in the buoyancy model and is exploited by the planner and by the local heuristic.
 * **What the results say about RL.** With the same information as the planner, PPO as trained here does not beat the classical planner, in either energy model, with or without the two implemented papers' recipes. This is consistent with the original swimmer study [3], where RL with velocity sensing was 15 to 23% slower than a full-knowledge optimal-control solution on three example pairs, but the setups differ and the numbers are not directly comparable.
 * **What the implemented papers did and did not do.** The observation study reproduced the direction of [3] (more flow information, more success) with much smaller steps. The PPO recipe of [4] together with the six tuning configurations improved the objective slightly over the untuned agent but left RL statistically level with the straight line and the local heuristic on the objective.
-* **What is not shown.** That RL *cannot* learn the glide control. Small fixes did not work, and the one-glide-only diagnostic was worse than a one-line rule, but longer training, other algorithms, a CNN on the map or residual RL on the planner were not tried.
+* **What is not shown.** That RL *cannot* learn the glide control. My small fixes did not work, and the one-glide-only diagnostic was worse than a one-line rule, but the closer look in Section 5.8 shows that at the main weight there is little to gain from the glide, so the unlearned glide explains only part of the gap to the planner; the larger part is route choice. Longer training, other algorithms and a CNN on the map were not tried.
 * **Why the null result is still useful.** It shows that a global map, a richer action and published tuning advice did not close the gap, that a strong local heuristic is a necessary baseline, and that a pre-registered gate (glide learned?) prevented applying a multi-objective method to a policy that ignores one of its controls.
 
 # Conclusion
@@ -473,11 +512,15 @@ I built a reproducible simulator of an underwater glider navigating synthetic cu
 
 1. **RL reaches 67.5% ± 2.9 success** (best tuned configuration, 5 seeds), against **87.5% for the energy-aware planner** with the same information, 57.5% for the straight line and 54.5% for the current-compensated heuristic. RL beats the naive heading on success but not on the energy-weighted objective, where it is level with straight-line and the local heuristic, and the planner is clearly better (success 20.0 (CI -26.4 to -13.7) points, $J$ ratio 1.171 (CI 1.164 to 1.240)).
 2. **Observation study (Gunnarson).** Flow-blind 56.3% ± 2.8, plus local current 60.8% ± 4.6, full observation 64.8% ± 2.3: the same direction as the original paper, but a small effect.
-3. **The glide control was never learned.** The mean glide stayed near the action midpoint in every configuration and at every energy weight. None of the three hypotheses (weak glide signal, action scaling, untuned PPO) was supported by the pre-registered tests, and the glide-learned criterion failed in both diagnostics. **The multi-objective method of Hayes et al. was therefore not applied**; it is a next step, not part of this work.
+3. **The glide control was never learned.** The mean glide stayed near the action midpoint in every configuration and at every energy weight. My small fixes (six tuning configurations) did not move it, and the glide-learned criterion failed in both diagnostics. **I therefore did not apply the multi-objective method of Hayes et al.**; it is a next step, not part of this work. The closer look (Section 5.8) found no bug in the action path and shows why the effect is small: at the main weight a perfect glide is worth only about 1 to 3% of the objective, the planner's lead is mostly route choice, the learning signal for the glide is noise-dominated, and fixing the discount factor alone did not help.
 4. A real time-energy trade-off exists for the planner and for the heuristic through the glide angle (planner: on the 82 common maps, weight ratio 0 gives 21.0 h and 206.9 kJ, ratio 4 gives 25.3 h and 157.8 kJ; paired ratios 0.84 for time and 1.32 for energy, ratio 0 over ratio 4), but not for RL.
 5. The earlier legacy-model results, with a weaker energy model, give the same ordering (RL above straight-line, below the planner).
 
-**Limitations.** 2-D reduced model; synthetic currents; energy model partly assumed (hotel load, pump share, buoyancy and turning cost are assumed or only range-checked); no real-glider validation; no mission range in km (no battery-capacity source was read); no forecast or look-ahead experiment; several relevant papers were read only through abstracts or not at all (those behind paywalls are listed in `docs/NEEDS_FROM_USER.md`). **Next steps** (not done): the multi-objective method of Hayes et al. [14], only after the glide is learned; reward rescaling and longer training for the glide; a CNN on the coarse map; residual RL on top of the planner [15]; a forecast-error test [16]; the look-ahead state of Zhang et al. [9] (a trial is in progress and is not reported here); and calibration against sea-trial data.
+**Limitations.** 2-D reduced model; synthetic currents; energy model partly assumed (hotel load, pump share, buoyancy and turning cost are assumed or only range-checked); no real-glider validation; no mission range in km (no battery-capacity source was read); no forecast or look-ahead experiment; several relevant papers were read only through abstracts or not at all (those behind paywalls are listed in `docs/NEEDS_FROM_USER.md`). **Next steps** (not done): the multi-objective method of Hayes et al. [14], only after the glide is learned; reward rescaling and longer training for the glide; a CNN on the coarse map; further residual-RL variants, for example on top of the planner [15] (the first version is in Section 5.9); a forecast-error test [16]; and calibration against sea-trial data. I also found the look-ahead idea of Zhang et al. [9] and its public code while reviewing related work, but I did not read the full paper and I did not implement it.
+
+## Acknowledgements and use of AI tools
+
+*(This paragraph is editable; check your course's policy on AI tools and keep, change or remove it accordingly.)* I used AI assistants for writing code, automating the experiments and drafting parts of this report and the slides, always under my direction. I checked the results against the saved result files, and I take responsibility for the content of this report.
 
 # References
 

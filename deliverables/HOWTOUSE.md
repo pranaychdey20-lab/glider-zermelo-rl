@@ -68,15 +68,15 @@ In the buoyancy model the glider also chooses its glide angle (18.9 to 27.2 degr
 | file | what it shows | how to read it |
 |---|---|---|
 | `demo_*.gif / .mp4` | Top-down map: current speed in blue, streamlines in grey, start (dot), goal (gold star), each controller's track in a colour | A track that reaches the star is a success; a track that circles an eddy is a failure; the side panel gives time and energy |
-| `e_fresh2.png` | Final Track E results on the second fresh split: success, time and energy for the baselines, the three observation variants and the tuned RL | The planner is highest; the RL bars are level with straight-line and compensated on the objective |
+| `e_fresh2.png` | Final results on the second fresh split: success, time and energy for the baselines, the three observation variants and the tuned RL | The planner is highest; the RL bars are level with straight-line and compensated on the objective |
 | `b_results_main.png` | Buoyancy model, fresh test maps: success, time, energy, energy relative to straight line | Higher success is better; lower time and energy are better; bars with error bars are RL over 5 seeds |
 | `b_pareto.png` | Time (x) against energy (y) for each method at different energy weights | Closer to the lower left is better; the planner traces a curve (a real trade-off); the RL points cluster |
 | `b_results_gyre.png` | Same as the main chart on the held-out double gyre | Easier field; planner still best |
 | `b_results_privileged.png` | Planner using the true field (a labelled "privileged" extra) | Shows information is not the main limit |
 | `b_training_curves.png` | RL training progress | Flat curves mean learning stalled |
-| `results_main.png`, `pareto.png`, `training_curves.png`, etc. | Legacy-model equivalents (Track A) | Same reading |
+| `results_main.png`, `pareto.png`, `training_curves.png`, etc. | Equivalents for my first (legacy) energy model | Same reading |
 
-Numbers behind every figure: `results/b_summary.csv` (buoyancy), `results/summary.csv` (legacy). Honest reading of the results: `docs/HANDOFF.md`.
+Numbers behind every figure: `results/b_summary.csv` (buoyancy), `results/summary.csv` (legacy). Honest reading of the results: `docs/HANDOFF.md`; a plain-language overview is in `deliverables/STUDY_GUIDE.md`.
 
 ## 7. A 2-minute demo script (what to click and say)
 1. (0:00) Open `results/figures/e_demo_val10006.mp4` (or run the section 4 command). Say: "A glider moves at about a quarter of a metre per second; the blue is current, as fast as the glider in places."
