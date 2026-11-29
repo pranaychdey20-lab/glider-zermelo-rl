@@ -135,6 +135,11 @@ def cmd_fresh(parallel: int) -> None:
             o = EVAL / f"e_fresh_{r}.csv"
             if not o.exists():
                 jobs.append(ev("fresh2", o, "--runs", r, "--rl-label", label, "--condition", "e_fresh"))
+    for label in ("diag_split", "diag_discrete"):   # descriptive (Track E addendum), main weight, 3 seeds
+        for r in runs_of(CONFIGS[label], range(3)):
+            o = EVAL / f"e_fresh_{r}.csv"
+            if not o.exists():
+                jobs.append(ev("fresh2", o, "--runs", r, "--rl-label", label, "--condition", "e_fresh"))
     for r in runs_of(prefix):   # the best configuration, 5 seeds (seeds 0-2 shared with its obs entry if best = reference)
         o = EVAL / f"e_fresh_best_{r}.csv"
         if not o.exists():
@@ -153,7 +158,7 @@ def cmd_report() -> None:
                      "J_on_success": d[d.success].J.mean(), **glide_stats(d)})
     pd.DataFrame(rows).to_csv(RES / "e_glide.csv", index=False)
     pairs = []
-    rls = [m for m in ("rl_best", *OBS) if (df.method == m).any()]
+    rls = [m for m in ("rl_best", *OBS, "diag_split", "diag_discrete") if (df.method == m).any()]
     for a in rls:
         for ref in BASE:
             pairs.append({**b_paired(df, a, ref, N_BOOT)})
@@ -166,9 +171,37 @@ def cmd_report() -> None:
     pt.to_csv(RES / "e_paired.csv", index=False)
     cols = ["method", "ref", "n_maps", "success_diff", "success_diff_ci_lo", "success_diff_ci_hi",
             "J_ratio_mean", "J_ratio_ci_lo", "J_ratio_ci_hi", "verdict"]
+    figure(df)
     print(s[["method", "n_seeds", "success_mean", "success_std", "success_ci_lo", "success_ci_hi", "time_h_mean",
              "energy_kJ_mean", "n_common_maps"]].round(3).to_string())
     print(pt[cols].round(3).to_string())
+
+
+def figure(df: pd.DataFrame) -> None:
+    """results/figures/e_fresh2.png: success (seed-mean, map-bootstrap CI) and glide per method."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    order = [m for m in ("straight", "compensated", "compensated_nom", "planner_time", "planner_energy",
+                         "obs_a_goal", "obs_b_goalcur", "obs_c_full", "rl_best", "diag_split", "diag_discrete")
+             if (df.method == m).any()]
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.2))
+    for i, m in enumerate(order):
+        d = df[df.method == m]
+        pm = d.groupby("map_seed").success.mean().values
+        lo, hi = bootstrap_ci(pm, N_BOOT)
+        ax[0].bar(i, pm.mean(), color="C0" if m.startswith(("obs", "rl", "diag")) else "0.6")
+        ax[0].errorbar(i, pm.mean(), [[pm.mean() - lo], [hi - pm.mean()]], color="k", capsize=3)
+        g = d.groupby("map_seed").glide_mean_deg.mean().values
+        ax[1].boxplot(g, positions=[i], widths=0.6, showfliers=False)
+    for a, t in zip(ax, ("success rate (95% map-bootstrap CI)", "per-map mean glide angle [deg]")):
+        a.set_xticks(range(len(order)), order, rotation=40, ha="right")
+        a.set_title(t)
+    ax[1].axhline(23.0, ls="--", color="r", lw=0.8)
+    ax[1].text(0, 23.1, "action midpoint", color="r", fontsize=8)
+    fig.suptitle("Track E, buoyancy model, fresh maps 500000-500199 (simulation only)")
+    fig.tight_layout()
+    fig.savefig(RES / "figures" / "e_fresh2.png", dpi=120)
 
 
 if __name__ == "__main__":
