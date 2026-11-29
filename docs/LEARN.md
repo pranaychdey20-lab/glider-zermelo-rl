@@ -198,3 +198,35 @@ D4:
 (1) The rule compares the weighted time + energy objective on maps both solve. RL reaches the goal on more maps and is slightly faster, but it spends 10% more energy, so its objective is worse. Success and efficiency are different questions.
 (2) A Gaussian policy starts with mean action 0, which maps to the middle of the range. If the mean never moves, the policy is not using that action, and the glide cannot respond to the weights or to the currents.
 (3) Fine-scale information is worth little here; the planner already does well with the same coarse map RL sees. The RL gap is therefore about learning (credit assignment for the glide, small PPO updates, reading the map with an MLP), not about missing information.
+
+## Track E (did the papers' recipes fix RL?), 2026-11-29
+
+### E1. Gunnarson's observation study on our maps
+**What was done.** We trained the same PPO agent with three observations, 3 seeds each, and tested each once on 200 fresh maps (500000-500199):
+- (a) flow-blind: where the goal is, nothing about the current;
+- (b) the same plus the current right under the glider;
+- (c) everything (5x5 patch of currents, own position, coarse map of the whole domain).
+
+**Key idea.** If sensing the flow matters, success should rise from (a) to (c). It does: 56.3% -> 60.8% -> 64.8% (`results/e_summary.csv`). But the steps are small. In Gunnarson's cylinder wake, local velocity took success from 39% to 100%. In our eddies a glider that just points at the goal already succeeds 57.5% of the time, so there is less to gain. A mean you cannot beat by much is a sign that the baseline is strong, not that the agent is clever.
+
+**Change this and watch.** `python -c "import pandas as pd; d=pd.read_csv('results/e_paired.csv'); print(d[d.ref.str.startswith('obs')])"`. Compare the success difference with the J ratio for (b) vs (a). Then look at `results/figures/e_fresh2.png`.
+
+### E2. Tuning PPO for the glide (Mecanna's lesson)
+**What was done.** Six small, pre-declared changes, each with 3 seeds, judged only on the 100 validation maps: smaller clip, entropy bonus, smaller initial action noise, Mecanna's separate small networks, reward shaping x10, and a stretched glide action. The winner got 2 more seeds and one test run.
+
+**Key idea.** Every configuration still flies the glide at the middle of its range (22.8-23.3 deg; `results/e_val_configs.csv`). The "best" one (initial std 0.37) wins by less than the spread between seeds, and it varies its glide LESS than the reference. It got a bit better at the task (J ratio 0.967 vs untuned on the test maps) without learning to use the glide. Even with heading taken away (`split`: RL chooses only the glide), PPO chose glides worse than a one-line local rule.
+
+**Change this and watch.** In `results/e_val_configs.csv`, compare `glide_mean_deg` and `glide_within_ep_std_deg` across rows with the planner's 20.7 deg. Then open `results/e_glide_criterion.csv`: 0.24 and 0.30 deg of change between "time only" and "energy x4", where the planner moves 8 deg.
+
+### E3. Why Hayes was not run
+A preference-conditioned policy (Hayes 2022) learns one policy for all time/energy weights. It can only trace a Pareto front if the policy changes what it does when the weight changes. We wrote down a test first (glide moves by at least 3 deg between weights 0 and 4, and J is no worse than the local rule). Both diagnostics failed it, so the experiment was not run. Writing the gate down before looking is what makes "not run" an honest result rather than an excuse.
+
+**Explain it back.**
+1. Why can an agent be "better on success but worse on J" than another? Give the (b) vs (a) numbers.
+2. What does a glide that stays at the action midpoint for every configuration and every weight tell you about where the learning problem is?
+3. Why was the best configuration chosen on validation maps and tested once on new maps, instead of picking the best test score?
+
+### Answers (Track E)
+(1) J is computed only on maps both agents solve. (b) solves 4.5 points more maps, but on the shared maps it flies faster and spends much more energy (energy / straight 1.19 vs 1.07). Its objective there is 2% worse (J ratio 1.020).
+(2) The policy's mean glide never depended on the state or on the weight. The problem is credit assignment for that action under PPO at this budget, not information. The planner, with the same map, moves its glide by 8 deg.
+(3) Choosing among 7 configurations by test score would pick partly on luck and overstate the result. Validation picks; the untouched test split measures.

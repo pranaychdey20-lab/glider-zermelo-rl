@@ -1,6 +1,76 @@
 # HANDOFF
 
-Track D (buoyancy-pump energy model) is the newest work and comes first; the Track A handoff follows unchanged below it.
+Track E (observation study + glide tuning, buoyancy model) is the newest work and comes first. Track D and the Track A handoff follow unchanged below it.
+
+## Track E: did Gunnarson 2021 and Mecanna 2025 help? (2026-11-29, last updated 03:15 UTC)
+Everything is on `energy_model: buoyancy` at the main weight (w_time = w_energy = 1), 2M PPO steps per run.
+- Pre-registered in docs/EVAL_PROTOCOL.md (Track E entry 23:10 UTC; addendum 23:35 UTC) before any training.
+- Configurations were selected ONLY on validation maps 10000-10099.
+- Final models were evaluated ONCE on fresh maps 500000-500199.
+- Sources: `results/e_summary.csv`, `e_paired.csv`, `e_glide.csv`, `e_val_configs.csv`, `e_glide_criterion.csv`; raw rows in `results/eval/e_*.csv`; figure `results/figures/e_fresh2.png`. One-page paper map: docs/WHAT_EACH_PAPER_DID.md.
+- **Simulation only; no real-glider validation.** Reading = DRAFT.
+
+### How to run
+```bash
+pip install -r requirements.txt && pip install -e . --no-deps      # torch: CPU wheel index works
+python scripts/track_e_train.py                                       # 27 runs (obs study + tuning), 4 in parallel, ~2.5 h
+python scripts/track_e_queue.py                                       # best-config seeds 3-4 + diagnostics
+python scripts/track_e_analyze.py val 4 && python scripts/track_e_analyze.py tune && python scripts/track_e_analyze.py criterion
+python scripts/track_e_analyze.py fresh 4 && python scripts/track_e_analyze.py report   # fresh2 (skips existing CSVs)
+# live demo without retraining (best config, 1.4 MB model):
+python -m glider_rl.animate --config results/models/e_best_tune_std_config.yaml --map 10006 \
+    --methods straight planner_energy rl --rl-run results/models/e_best_tune_std_s0.zip --out results/figures/my_demo
+```
+
+### Test results (fresh maps 500000-500199; RL mean +/- std over seeds; [95% map-bootstrap CI])
+| method | seeds | success | energy / straight (maps both solve) | mean glide [deg] |
+|---|---|---|---|---|
+| straight-line | - | 57.5% [50.5, 64.0] | 1.00 | 20.7 |
+| compensated (local rule) | - | 54.5% [47.5, 61.5] | 1.08 | 24.1 |
+| planner, energy-aware (same coarse map) | - | 87.5% [83.0, 92.0] | 0.91 | 21.1 |
+| planner, time | - | 89.5% [85.0, 93.5] | 1.13 | 27.1 |
+| RL (a) flow-blind | 3 | 56.3 +/- 2.8% [49.8, 62.7] | 1.07 | 21.5 (seed std 1.9) |
+| RL (b) + local current | 3 | 60.8 +/- 4.6% [54.3, 67.0] | 1.19 | 24.5 (seed std 1.7) |
+| RL (c) full (= Track D) | 3 | 64.8 +/- 2.3% [59.0, 70.3] | 1.10 | 23.0 (seed std 0.2) |
+| RL best tuned (`tune_std`, c + initial std 0.37) | 5 | 67.5 +/- 2.9% [61.5, 73.0] | 1.10 | 23.3 (seed std 0.4) |
+DIAG_ROWS
+
+### Verdicts (pre-registered rules)
+- **Best RL vs energy-aware planner: the planner is better.**
+  - Success: -20.0 points (CI -26.4 to -13.7).
+  - On the 147 maps both solve, the J ratio is 1.171 (CI 1.164-1.240). Time ratio 1.079, energy ratio 1.269.
+- **Best RL vs straight-line and vs compensated: no significant difference on J.**
+  - vs straight: J ratio 1.016 (CI 0.986-1.048).
+  - vs compensated: J ratio 1.011 (CI 0.980-1.044).
+  - RL succeeds more often (+10.0 and +13.0 points) and is faster (time ratio 0.934 vs straight). It spends more energy (ratio 1.097 vs straight).
+- **Tuned vs untuned (c):** J ratio 0.967 (CI 0.952-0.986), "method better". Success +2.7 points (CI -0.3 to +5.7).
+- **Observation study (Gunnarson):**
+  - (b) vs (a): (b) is better on success (+4.5 points, CI 2.0-7.0) but worse on J (1.020, CI 1.004-1.035).
+  - (c) vs (b): success +4.0 points (CI 0.5-7.8); J 0.991 (CI 0.967-1.010).
+  - (c) vs (a): success +8.5 points (CI 5.5-11.8); J 1.000 (CI 0.982-1.018).
+  - Same direction as Gunnarson (flow information helps reach the goal), but far weaker than their 39% -> 100%. Probable reasons (not tested): currents are stronger than the glider only in parts of our maps (so heading straight often works), our steps are 10 min long, and walls end episodes.
+
+### The glide problem: what was tested and what the tests say
+- **Six tuning configs** (validation, 3 seeds each; `results/e_val_configs.csv`):
+  - Validation return: reference 2.886 +/- 0.255; std 3.063, shape10 2.927, clip01 2.773, mecanna 2.744, ent 2.716, gain3 2.591.
+  - Mean glide 22.8-23.3 deg in every config (action midpoint 23.0; planner_energy 20.7 on validation).
+  - The best config also has the smallest glide variation within an episode (0.6 deg vs 1.6 for the reference): it fixes the glide rather than using it.
+- **Hypotheses from Track D, under the pre-registered test** (glide moves outside 22-24 deg AND return gain > reference seed std):
+  - H1 weak glide signal (`shape10`): not supported.
+  - H2 action scaling (`gain3`, `std`): not supported.
+  - H3 untuned PPO (`clip01`, `ent`, `mecanna`): not supported.
+  - These small fixes do not help. That does not rule out the hypotheses at larger scale (longer training, other algorithms).
+- **Glide diagnostics** (addendum): DIAG_TEXT
+- **Hayes et al. 2022: not applied.** The pre-registered "glide learned" criterion failed (`results/e_glide_criterion.csv`): the mean glide changed by only 0.24 deg (split) and 0.30 deg (discrete) between energy weights 0 and 4, against the 3 deg threshold.
+
+### Not done
+- Vorticity and short-history observations (R1, R10).
+- Separate actor/critic learning rates (R6: 1e-4 / 1e-3; unconfirmed reading).
+- More than 2M steps; a CNN for the coarse map; residual RL on the planner.
+- Hayes (gated off).
+- Diagnostics use 3 seeds at the main weight but only seed 0 at weights 0 and 4.
+
+---
 
 ## Track D: buoyancy-pump energy model (2026-11-28, last updated 23:10 UTC)
 All numbers are from the FRESH test split (seeds 400000-400199, 200 maps), each final model evaluated once as pre-registered in docs/EVAL_PROTOCOL.md (Track D entry, written before any evaluation on these seeds). Sources: `results/b_summary.csv`, `results/b_paired.csv`, `results/b_tradeoff.csv`, `results/b_glide.csv`, raw per-episode rows in `results/eval/b_*.csv`. Regenerate tables and figures with `python run_all.py`; re-run the evaluation from models with `python run_all.py --evaluate-b` (needs `results/runs/b_*/val_model.zip`, git-ignored; it skips CSVs that already exist). Reading = DRAFT. **This is a simulation study. Nothing here is validated against a real glider.**
