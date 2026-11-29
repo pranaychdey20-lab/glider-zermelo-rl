@@ -21,6 +21,7 @@ PEACH, MINT = RGBColor(0xFD, 0xEF, 0xE3), RGBColor(0xE3, 0xF4, 0xF4)
 HEAD, BODY = "Cambria", "Calibri"
 b, N, e, iq = BR.B() if False else B(), BR.numbers(), BR.e, BR.iq
 pct_ = BR.pct
+Nn = BR.i2_numbers()
 FIG, DEMOS = RES / "figures", ASSETS / "demos"
 WARN = []
 
@@ -299,8 +300,8 @@ bullets(s, 0.6, 1.4, 12.1, 5.5, [
     "What the paper did: keep a hand-written controller and let RL learn only a small correction added to its action",
     "What I took: the idea, applied to the current-compensated rule: residual RL (hybrid)",
     "How I implemented it: action = rule action + learned correction (heading up to 15 degrees, glide up to 4 degrees); the untrained agent is the rule; discount 0.999 with discount-consistent shaping; weights 0, 1, 4",
-    "Result (preliminary, 1 seed, 1M steps): slightly better than the rule at the main weight, far below the planner; the glide's weight dependence is the rule's",
-    "What was not done yet: the rerun (11 runs, 2M steps) is shown on a later slide; a residual on the planner was not done"], size=16, gap=7)
+    f"Result (11 runs, 2M steps): J ratio {Nn['R2_J']} against the rule, far below the planner; the glide's weight dependence is the rule's; the earlier one-seed result was preliminary",
+    "What was not done: a residual on the planner, a per-step glide reward, plain RL retrained with the consistency fix"], size=16, gap=7)
 
 s = new("Papers I looked at but did not apply", "What I did not apply and why.", sec=S1, files="docs/WHAT_EACH_PAPER_DID.md; results/e_glide_criterion.csv.")
 bullets(s, 0.6, 1.4, 12.1, 5.5, [
@@ -580,7 +581,7 @@ else:
     bullets(s, 0.6, 1.4, 12.1, 3, ["TBD: the closer-look write-up was not available"], size=16)
 
 # residual preliminary
-s = new("Preliminary: residual RL (hybrid), one seed, 1M steps", "My follow-up follows Johannink: the compensated rule proposes the action and the policy learns only a bounded correction. At the main weight the hybrid beats the rule slightly on the weighted cost with equal success, but it still loses clearly to the planner. The glide-learned test is met on its letter, but the rule alone already moves the glide, so I do not claim that RL learned it. One seed and 1M steps because a restart killed the other seeds.", sec=S5, core=True,
+s = new("Earlier, preliminary: residual RL (hybrid), 1 seed", "This is my first residual result, superseded by the 11-run rerun on the next slides, where the main-weight J ratio is 0.987 instead of 0.970: the one-seed number was the lucky end of the spread. My follow-up follows Johannink: the compensated rule proposes the action and the policy learns only a bounded correction. At the main weight the hybrid beats the rule slightly on the weighted cost with equal success, but it still loses clearly to the planner. The glide-learned test is met on its letter, but the rule alone already moves the glide, so I do not claim that RL learned it. One seed and 1M steps because a restart killed the other seeds.", sec=S5,
         files="results/i_summary.csv, i_paired.csv, i_glide.csv, i_criteria.csv; fresh maps 700000-700199; docs/WHAT_EACH_PAPER_DID.md.")
 if iq.s is None or iq.c is None:
     bullets(s, 0.6, 1.4, 12.1, 3, ["TBD: residual results not available"], size=16)
@@ -596,21 +597,43 @@ else:
     bullets(s, 0.6, 4.1, 12.1, 2.9, ["Hybrid: the compensated rule proposes the action and a learned policy adds a bounded correction (heading +-15 degrees, glide +-4 degrees); fresh maps 700000-700199, evaluated once",
         f"At the main weight it beats the rule slightly on the weighted cost (J ratio {f(hc.J_ratio_mean,3)}) with equal success; it still loses clearly to the planner (J ratio {f(hp.J_ratio_mean,3)}, success {f(hp.success_diff*100,1)} points)" if hc is not None and hp is not None else TBD,
         f"The glide-learned test is met on its letter ({f(h_.glide_diff_deg,1)} degrees between weights 0 and 4), but the rule alone moves {f(h_.compensated_glide_diff_deg,1)} degrees; the learned shift is only {f(h_.residual_glide_shift_r0_deg,1)} and {f(h_.residual_glide_shift_r4_deg,1)} degrees: not learned",
-        "Caveat: one seed and 1M steps, because a restart killed the other seeds; Hayes 2022 still not applied"], size=14, gap=4)
+        "Caveat: one seed and 1M steps, because a restart killed the other seeds. The 11-run rerun on the next slides replaces this result: its J ratio of 0.970 was the lucky end of the spread"], size=14, gap=4)
 
 # residual rerun
-s = new("Residual RL (hybrid) rerun: 11 runs, 2M steps", "I reran the residual RL hybrid with 11 runs of 2 million steps: seeds 0-2 at weights 0, 1 and 4, plus seeds 3-4 at weight 1, so 5 seeds at the main weight. The slide shows one row per run with a plain-language note, read from the result files; the earlier one-seed result stays as preliminary. I claim glide learning only if the criteria file says so and the learned shift of the glide is not negligible.", sec=S5,
-        files="results/i2_per_run.csv, i2_summary.csv, i2_criteria.csv, docs/RESIDUAL_RUNS.md. Report Section 5.11.")
-pr_ = csv("i2_per_run.csv")
-if pr_ is None:
-    bullets(s, 0.6, 1.4, 12.1, 5.0, ["TBD: the rerun results are not available yet", "Plan: 11 runs of 2M steps (seeds 0-2 at weights 0, 1 and 4; seeds 3-4 at weight 1), evaluated once on fresh maps 800000-800199",
-            "The result will be a table with one row per run and a one-line plain-language note for each", "I will claim glide learning only if the criteria say so and the learned shift of the glide is not negligible", "The earlier one-seed, 1M-step result stays as preliminary"], size=16)
+X2 = BR.I2()
+s = new("Residual RL (hybrid) rerun: every run", "Eleven runs of 2 million steps: seeds 0 to 2 at weights 0, 1 and 4, plus seeds 3 and 4 at the main weight. Each was evaluated once on 200 fresh maps. Every run is at or very near the rule: J ratio against the rule from 0.971 to 1.002. The glide of the hybrid follows the rule's glide in every run.", sec=S5,
+        files="results/i2_per_run.csv, i2_summary.csv, i2_criteria.csv, docs/RESIDUAL_RUNS.md. Report Section 5.11. Notes per run (from RESIDUAL_RUNS.md): see below.")
+if not X2.ok:
+    bullets(s, 0.6, 1.4, 12.1, 5.0, ["TBD: the rerun results are not available yet", "Plan: 11 runs of 2M steps (seeds 0-2 at weights 0, 1 and 4; seeds 3-4 at weight 1), evaluated once on fresh maps 800000-800199", "I will claim glide learning only if the criteria say so and the learned shift of the glide is not negligible"], size=16)
 else:
-    doc_ = BR.gtext("docs/RESIDUAL_RUNS.md")
-    cols = list(pr_.columns)[:4]
-    rows = [[str(c) for c in cols] + ["Note"]] + [[f(v, 2) if isinstance(v, float) else str(v) for v in [r_[c] for c in cols]] + [BR.note_for(doc_, r_[cols[0]])[:75]] for _, r_ in pr_.head(9).iterrows()]
-    table(s, rows, 0.6, 1.4, [2.6, 1.1, 1.1, 1.3, 6.0], size=14, rowh=0.42, left_cols=1)
-    bullets(s, 0.6, 5.9, 12.1, 1.1, ["Glide learned? Read the criteria file and the learned-shift caveat in the report (Section 5.11)"], size=14)
+    means = BR.run_means(BR.gtext("docs/RESIDUAL_RUNS.md"))
+    rows = [["Run", "Success", "Glide [deg]", "Rule glide", "Learned shift", "J vs rule", "Success vs rule", "J vs planner"]]
+    for _, r_ in X2.pr.sort_values(["weight_ratio", "seed"]).iterrows():
+        rows.append([f"weight {r_.weight_ratio:g}, seed {int(r_.seed)}", pct_(r_.test_success), f(r_.glide_mean_deg, 1), f(r_.compensated_glide_deg, 1), f(r_.residual_glide_shift_deg, 2), f(r_.J_ratio_vs_compensated, 3), f"{r_.success_diff_vs_compensated*100:+.1f}", f(r_.J_ratio_vs_planner_energy, 3)])
+    table(s, rows, 0.6, 1.3, [2.6, 1.2, 1.4, 1.4, 1.5, 1.2, 1.6, 1.4], size=14, rowh=0.385, left_cols=1)
+    bullets(s, 0.6, 6.0, 12.1, 1.2, [f"Each run evaluated once on fresh maps 800000-800199; J ratios on maps both methods solve; success vs rule in points. Seeds: weights 0 and 4 have 3, the main weight 5"], size=14)
+    s.notes_slide.notes_text_frame.text += "\n\nPer-run notes (from RESIDUAL_RUNS.md):\n" + "\n".join(f"{k}: {v}" for k, v in means.items())
+
+s = new("Residual RL (hybrid) rerun: result", f"The hybrid is a little cheaper than the rule, about {f((1-X2.c.J_ratio_vs_comp_r1)*100,1) if X2.ok else TBD} percent at the main weight, with five seeds. My earlier one-seed 0.970 was the lucky end. The glide-learned test is not met: the gap between weights 0 and 4 is the rule's own, and the learned correction even reduces it. The hybrid does not beat the planner, and at the main weight it reaches the goal less often than plain RL.", sec=S5, core=True,
+        files="results/i2_summary.csv, i2_criteria.csv, docs/RESIDUAL_RUNS.md. Report Section 5.11.")
+if not X2.ok:
+    bullets(s, 0.6, 1.4, 12.1, 5.0, ["TBD: the rerun results are not available yet"], size=16)
+else:
+    rows = [["Residual RL (hybrid)", "Seeds", "Success", "Glide [deg]", "J vs rule [95% CI]", "J vs planner"]]
+    for w in (0.0, 1.0, 4.0):
+        r_ = X2.row(w, "residual_rl_hybrid")
+        rows.append([f"weight {w:g}", str(int(r_.n_seeds)), pct_(r_.success_mean), f(r_.glide_mean_deg, 1), f"{f(r_.vs_compensated_J_ratio,3)} {r_.vs_compensated_J_ratio_ci}", f(r_.vs_planner_energy_J_ratio, 2)])
+    table(s, rows, 0.6, 1.3, [3.0, 1.0, 1.3, 1.5, 3.2, 2.1], size=14, rowh=0.42, hl=2)
+    bullets(s, 0.6, 3.2, 12.1, 3.9, [
+        f"Slightly better than the rule: main-weight J ratio {Nn['R2_J']}, {Nn['R2_BELOW']} of {Nn['R2_N']} runs below 1; success {Nn['R2_S']} higher",
+        "The one-seed 0.970 of the preliminary result was the lucky end of this spread",
+        f"Glide learned: {Nn['R2_GL']}. The glide gap of {Nn['R2_GAP']} degrees is the rule's own ({Nn['R2_CGAP']} degrees); the learned correction changes it by {Nn['R2_RC']} degrees, and the main J ratio is above the 0.98 bar",
+        f"Beats the planner: NO at any weight (J ratio {Nn['R2_PLJ']}; success {Nn['R2_PLS']} points lower)",
+        f"Plain RL (PPO), not retrained, at the main weight: success {Nn['R2_PS']} against {Nn['R2_HS']} for the hybrid ({Nn['R2_DPL']} more); J on shared maps equal"], size=16, gap=6)
+
+s = new("Residual RL (hybrid) rerun: the glide is the rule's", "The three panels show every run. The hybrid's mean glide sits on the rule's glide at every weight; success and cost move only slightly.", sec=S5, files="Figure: deliverables/assets/fig_resid_rerun.png, drawn from results/i2_per_run.csv.")
+pic(s, ASSETS / "fig_resid_rerun.png", 0.5, 1.3, w=12.3)
+bullets(s, 0.6, 5.4, 12.1, 1.6, ["Left: the hybrid's glide follows the rule at every weight", "Middle: success stays just above the rule and far below the planner and plain RL (PPO)", "Right: the weighted cost against the rule: most runs 1 to 3 percent cheaper; the dashed line is the 0.98 bar"], size=14, gap=4)
 
 # demos
 dp = demo_rows("demo_plain_rl_val10006")
@@ -624,26 +647,26 @@ tb(s, 0.6, 6.4, 7.4, 0.5, "Times and energies are printed in the side panel of t
 
 dr = demo_rows("demo_residual_rl_val10006")
 s = new("Demo: residual RL (hybrid) against the rule and the planner", "Same validation map 10006. Blue is the compensated rule, purple the energy-aware planner, green residual RL (hybrid). The hybrid starts as the rule and adds a small correction. It is one hand-picked map, not the average.", sec=S5,
-        files="File: deliverables/assets/demos/demo_residual_rl_val10006.mp4 (and .gif). Live: python deliverables/make_demo.py --kind residual --map 10006. Model: results/models/i_res_r1_s0.zip.")
+        files="File: deliverables/assets/demos/demo_residual_rl_val10006.mp4 (and .gif). Live: python deliverables/make_demo.py --kind residual --map 10006. Model: results/models/i2_res_r1_s0.zip.")
 movie(s, DEMOS / "demo_residual_rl_val10006.mp4", ASSETS / "frames" / "demo_residual_rl_val10006_poster.png", 0.6, 1.4, 7.4, 4.93)
 bullets(s, 8.2, 1.4, 4.7, 5.5, ["The same hand-picked validation map (10006), not the average", f"Blue, compensated rule: {sv(dr.get('compensated'), 'time_h')} h, {sv(dr.get('compensated'), 'energy_kJ')} kJ",
         f"Purple, energy-aware planner: {sv(dr.get('planner_energy'), 'time_h')} h, {sv(dr.get('planner_energy'), 'energy_kJ')} kJ", f"Green, residual RL (hybrid): {sv(dr.get('rl'), 'time_h')} h, {sv(dr.get('rl'), 'energy_kJ')} kJ",
-        "The hybrid follows the rule closely: it starts as the rule and only adds a small correction", "On this map it is not better than the rule; the average result is on the preliminary-result slide"], size=14, gap=4)
+        "The hybrid follows the rule closely: it starts as the rule and only adds a small correction", "On this map it is not better than the rule; the average result is on the rerun-result slide"], size=14, gap=4)
 
 # ================= Section 6
 s = new("Conclusion", "Plain RL reaches 67.5 percent against 87.5 for the planner with the same information. It beats the naive heading on success, but on the energy-weighted objective it is level with straight and compensated. It never learned the glide, and the glide is worth little at the main weight. The hybrid helps slightly and is still far below the planner.", sec=S6, core=True, files="Report Section 6.")
 bullets(s, 0.6, 1.4, 12.1, 5.5, [f"Plain RL (PPO) {N['E_BEST']} vs planner {N['E_PL_S']}, straight {N['E_ST_S']}, compensated {N['E_CO_S']} (fresh maps 500000-500199)",
         "On the weighted objective plain RL is level with straight and compensated, and clearly worse than the planner", "Observation study: same direction as Gunnarson, small effect",
-        "The glide was never learned; at the main weight it is worth about 1 to 3%; the planner's lead is mostly route choice", "Residual RL (hybrid): slightly better than the rule, far below the planner; the glide dependence comes from the rule",
+        "The glide was never learned; at the main weight it is worth about 1 to 3%; the planner's lead is mostly route choice", f"Residual RL (hybrid), 11 runs: J ratio {Nn['R2_J']} against the rule, far below the planner, below plain RL on success ({Nn['R2_HS']} against {Nn['R2_PS']}); glide learned: {Nn['R2_GL']}, the glide dependence is the rule's",
         "A real time-energy trade-off exists for the planner and the rule through the glide angle, not for plain RL", "Hayes 2022 not applied because my own test failed"], size=17, gap=7)
 
 s = new("Limitations", "The limits of this study.", sec=S6, files="Report Section 6.1.")
 bullets(s, 0.6, 1.4, 12.1, 5.5, ["2-D reduced model: no dive-by-dive simulation, cycle-averaged speed and power, depth-averaged currents", "Synthetic currents, not ocean-model or forecast data",
         "Energy model partly assumed (pump share, buoyancy, turning cost); the trade-off weakens at high hotel load", "No real-glider validation; no mission range in km (no battery source read)",
-        "Intervals describe variation between maps; the residual studies used one seed; more seeds or longer training could change the ordering", "Only four papers read in full; the negative result concerns PPO as I trained it, not all learning methods"], size=17, gap=7)
+        "Intervals describe variation between maps; the preliminary residual study used one seed; more seeds or longer training could change the ordering", "Only four papers read in full; the negative result concerns PPO as I trained it, not all learning methods"], size=17, gap=7)
 
 s = new("Future work", "What I would do next.", sec=S6, core=True, files="Report Section 6.2.")
-bullets(s, 0.6, 1.4, 12.1, 5.5, ["Residual RL with more seeds and 2M steps, and a residual on the planner (where the gap is: route choice)", "A low-noise glide signal: a per-step glide reward as a labelled ablation, and judging the glide at weights 0 and 4",
+bullets(s, 0.6, 1.4, 12.1, 5.5, ["A residual on top of the planner (where the gap is: route choice), and plain RL (PPO) retrained with the discount-consistency fix", "A low-noise glide signal: a per-step glide reward as a labelled ablation, and judging the glide at weights 0 and 4",
         "Longer training or a convolutional network on the coarse current map", "Only once a weight-dependent glide is learned: the multi-objective method of Hayes et al.",
         "A forecast-error test, and the look-ahead idea of Zhang et al. 2025 (found with its code; not read in full, not implemented)", "Calibration against sea-trial data and a mission range from battery data"], size=17, gap=8)
 

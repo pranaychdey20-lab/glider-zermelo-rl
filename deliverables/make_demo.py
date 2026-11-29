@@ -25,7 +25,8 @@ def make(kind, map_seed, out, field=None, seed=0, weight=1):
     if kind == "plain":
         cfg_path, model, methods, style = M / "e_best_tune_std_config.yaml", M / f"e_best_tune_std_s{seed}.zip", ["straight", "planner_energy", "rl"], PLAIN
     elif kind == "residual":
-        cfg_path, model, methods, style = M / f"i_res_r{weight}_s{seed}_config.yaml", M / f"i_res_r{weight}_s{seed}.zip", ["compensated", "planner_energy", "rl"], RESID
+        pre = "i2_res" if (M / f"i2_res_r{weight}_s{seed}.zip").exists() else "i_res"   # final rerun models first
+        cfg_path, model, methods, style = M / f"{pre}_r{weight}_s{seed}_config.yaml", M / f"{pre}_r{weight}_s{seed}.zip", ["compensated", "planner_energy", "rl"], RESID
     elif kind == "legacy":
         cfg_path, model, methods, style = None, M / "main_s0.zip", ["straight", "planner_time", "rl"], PLAIN
     else:

@@ -437,12 +437,12 @@ def t_resid():
     if h is None or pl is None or hc is None or ab is None or hs is None or cs is None:
         return head + "\n\n**TBD.** Some rows of the residual-RL files are missing; see the files directly."
     out = [head,
-        "**Setup and caveats.** The final models were evaluated once on fresh maps 700000 to 699 (200 maps, a third fresh split), pre-registered in `docs/EVAL_PROTOCOL.md` before training. **I trained for 1M steps (not 2M) and with only one training seed per cell**, because a container restart killed the other two seeds; the consistency-fix-only run at weight 4 uses its 400k-step validation checkpoint. The residual agent is evaluated at weights 0, 1 and 4; the plain-RL ablation at weights 0 and 4 only. With one seed the confidence intervals reflect map variation only, not training variation.".replace("700000 to 699", "700000 to 700199"),
+        "**Setup and caveats.** The final models were evaluated once on fresh maps 700000 to 699 (200 maps, a third fresh split), pre-registered in `docs/EVAL_PROTOCOL.md` before training. **This is a preliminary result: I trained for 1M steps (not 2M) and with only one training seed per cell** (the 5-seed rerun of Section 5.11 shows that its main-weight J ratio of 0.970 was the lucky end of the spread), because a container restart killed the other two seeds; the consistency-fix-only run at weight 4 uses its 400k-step validation checkpoint. The residual agent is evaluated at weights 0, 1 and 4; the plain-RL ablation at weights 0 and 4 only. With one seed the confidence intervals reflect map variation only, not training variation.".replace("700000 to 699", "700000 to 700199"),
         "**Results.**\n\n" + i_main_table() + "\n\n" + cap("Residual hybrid against the rule, the planner and plain RL on fresh maps 700000-700199 (one seed)")[1],
         f"**At the main weight the hybrid beats the compensated rule on the weighted cost** ($J$ ratio {f(hc.J_ratio_mean,3)}, CI {f(hc.J_ratio_ci_lo,3)} to {f(hc.J_ratio_ci_hi,3)}) with equal success ({pct(hs.success_mean)} vs {pct(cs.success_mean)}). **It still loses clearly to the energy-aware planner** ($J$ ratio {f(pl.J_ratio_mean,3)}, CI {f(pl.J_ratio_ci_lo,3)} to {f(pl.J_ratio_ci_hi,3)}; success {f(pl.success_diff*100,1)} points), and its success is {f(abs(prl.success_diff)*100,1)} points lower than the best plain RL (PPO) from Section 5.7 (its $J$ is not significantly different: ratio {f(prl.J_ratio_mean,3)}, CI {f(prl.J_ratio_ci_lo,3)} to {f(prl.J_ratio_ci_hi,3)}). It does not beat the planner at any weight.",
         "**Pre-registered criteria.**\n\n" + i_crit_table() + "\n\n" + cap("Glide-learned test and planner comparison for the residual hybrid and the plain-RL ablation")[1],
         f"The pre-registered \"glide learned\" test is **met on its letter** for the hybrid: the glide differs by {f(h.glide_diff_deg,1)} degrees between weights 0 and 4 (at least 3 needed), the objective is better than the rule's and success is not lower. **But I do not claim that plain RL (PPO) learned the glide control.** The compensated rule alone already moves its glide by {f(h.compensated_glide_diff_deg,1)} degrees between those weights, and the learned residual shifts the glide by only {f(h.residual_glide_shift_r0_deg,1)} and {f(h.residual_glide_shift_r4_deg,1)} degrees at weights 0 and 4. The weight dependence therefore comes from the rule, not from learning. The ablation with only the consistency fix (plain RL) moved the glide by {f(ab.glide_diff_deg,2)} degrees, so it fails the test, as the proof of concept in Section 5.9 did.",
-        "**What I did not do:** more seeds, 2M steps, a residual on the planner (the planner's lead is mostly route choice), a per-step glide reward, and the multi-objective method of Hayes et al. [@HAYES], which I still did not apply because no weight-dependent glide was learned."]
+        "**What I did not do in this preliminary run:** more seeds and 2M steps (done in Section 5.11), a residual on the planner (the planner's lead is mostly route choice), a per-step glide reward, and the multi-objective method of Hayes et al. [@HAYES], which I still did not apply because no weight-dependent glide was learned."]
     return "\n\n".join(out)
 
 
@@ -456,8 +456,8 @@ def t_rlkinds():
            ["Starting point", "A random initial policy; its glide starts at the middle of the range (23 degrees)", "The untrained agent *is* the rule (the correction starts at zero)"],
            ["Seeds and steps", "5 seeds, 2M steps at the main weight (Section 5.7)", f"Preliminary: 1 seed, 1M steps (Section 5.10). Rerun: 11 runs, 2M steps (5 seeds at weight 1) (Section 5.11; {i2_status()})"],
            ["Glide", "Has a glide action and is trained on it, but ignores it (mean glide about 23 degrees, the action midpoint)", "The glide is the rule's glide plus a bounded correction; the weight dependence comes from the rule"],
-           ["Strengths", f"Learns everything from scratch; reaches the goal more often ({N['E_BEST']}) than the straight line ({N['E_ST_S']}) and the compensated rule ({N['E_CO_S']})", "Starts from a sensible behaviour; slightly better weighted cost than the rule at the main weight (preliminary result)"],
-           ["Weaknesses", "Ignores the glide; level with the straight line and the rule on the weighted objective; clearly worse than the planner", "Limited by the rule; success equal to the rule's and below plain RL; still far below the planner"]]
+           ["Strengths", f"Learns everything from scratch; reaches the goal more often ({N['E_BEST']}) than the straight line ({N['E_ST_S']}) and the compensated rule ({N['E_CO_S']})", f"Starts from a sensible behaviour; slightly better weighted cost than the rule (J ratio {N['R2_JMAIN']} at the main weight, five seeds)"],
+           ["Weaknesses", "Ignores the glide; level with the straight line and the rule on the weighted objective; clearly worse than the planner", f"Limited by the rule; success only {N['R2_S']} above the rule's and {N['R2_DPL']} below plain RL; still far below the planner; the glide is the rule's"]]
     return md_table(tab, ["l", "l", "l"])
 
 def run_notes():
@@ -473,24 +473,125 @@ def note_for(doc, key):
             return (s[:230] + ("..." if len(s) > 230 else "")) or "-"
     return "-"
 
+class I2:
+    """Final residual-RL rerun (results/i2_*.csv)."""
+    def __init__(self):
+        self.pr, self.sm, self.cr = csv("i2_per_run.csv"), csv("i2_summary.csv"), csv("i2_criteria.csv")
+        self.ok = self.pr is not None and self.sm is not None and self.cr is not None
+        if self.ok:
+            self.fin = self.sm[self.sm.status.astype(str).str.startswith("final")]
+            self.c = self.cr.iloc[0]
+
+    def row(self, ratio, method):
+        if not self.ok:
+            return None
+        r = self.fin[(self.fin.ratio == ratio) & (self.fin.method == method)]
+        return r.iloc[0] if len(r) else None
+
+    def hyb(self):
+        return self.fin[self.fin.method == "residual_rl_hybrid"]
+
+
+def _pts_ci(s):
+    m = re.findall(r"-?\d+\.?\d*", str(s))
+    return f"[{float(m[0])*100:+.1f}, {float(m[1])*100:+.1f}]" if len(m) == 2 else str(s)
+
+
+def run_means(doc):
+    """{run: 'what it means' text} from docs/RESIDUAL_RUNS.md."""
+    out = {}
+    if not doc:
+        return out
+    for m in re.finditer(r"- \*\*(i2_res_\w+)\*\*.*?\*What it means:\*\s*(.*?)(?=\n- \*\*|\n###|\n## |\Z)", doc, re.S):
+        out[m.group(1)] = re.sub(r"\s+", " ", m.group(2)).strip()
+    return out
+
+
+def i2_numbers():
+    X = I2()
+    keys = ("R2_J", "R2_JR", "R2_S", "R2_HS", "R2_PS", "R2_GAP", "R2_CGAP", "R2_RC", "R2_PLJ", "R2_PLS", "R2_BELOW", "R2_N", "R2_GL", "R2_JMAIN", "R2_DPL")
+    if not X.ok:
+        return {k: TBD for k in keys}
+    r1, pl, c, pr = X.row(1.0, "residual_rl_hybrid"), X.row(1.0, "plain_rl"), X.c, X.pr
+    hy = X.hyb()
+    N = {}
+    N["R2_J"] = f"{f(c.J_ratio_vs_comp_r1, 3)} (CI {c.J_ratio_vs_comp_r1_ci})"
+    N["R2_JMAIN"] = f(c.J_ratio_vs_comp_r1, 3)
+    N["R2_JR"] = f"{f(pr.J_ratio_vs_compensated.min(), 3)} to {f(pr.J_ratio_vs_compensated.max(), 3)}"
+    N["R2_S"] = f"{f(c.success_diff_vs_comp_r1 * 100, 1)} points"
+    N["R2_HS"], N["R2_PS"] = pct(r1.success_mean), pct(pl.success_mean)
+    N["R2_DPL"] = f"{f(abs(r1.vs_plain_rl_success_diff) * 100, 0)} points"
+    N["R2_GAP"], N["R2_CGAP"], N["R2_RC"] = f(c.glide_gap_deg, 1), f(c.compensated_glide_gap_deg, 1), f(c.residual_contribution_to_gap_deg, 1)
+    N["R2_PLJ"] = f"{f(pr.J_ratio_vs_planner_energy.min(), 2)} to {f(pr.J_ratio_vs_planner_energy.max(), 2)}"
+    N["R2_PLS"] = f"{f(abs(hy.vs_planner_energy_success_diff).min() * 100, 0)} to {f(abs(hy.vs_planner_energy_success_diff).max() * 100, 0)}"
+    N["R2_BELOW"] = str(int((pr.J_ratio_vs_compensated < 1).sum()))
+    N["R2_N"] = str(len(pr))
+    N["R2_GL"] = "yes" if (bool(c.glide_learned_letter_of_test) and bool(c.glide_learned_with_residual_contribution)) else "NO"
+    return N
+
+
 def t_resid2():
-    pr, sm, cr = csv("i2_per_run.csv"), csv("i2_summary.csv"), csv("i2_criteria.csv")
-    head = ("I reran the residual RL (hybrid) experiment with 11 training runs of 2M steps (seeds 0-2 at the energy weights 0, 1 and 4, plus seeds 3-4 at weight 1, so five seeds at the main weight), to replace the preliminary one-seed result of Section 5.10, which I keep as preliminary. "
-            "This section is generated from `results/i2_per_run.csv`, `i2_summary.csv`, `i2_criteria.csv` and `docs/RESIDUAL_RUNS.md`.")
-    if pr is None:
+    X = I2()
+    head = ("I reran the residual RL (hybrid) experiment with 11 training runs of 2M steps: seeds 0 to 2 at the energy weights 0, 1 and 4, plus seeds 3 and 4 at weight 1, so five seeds at the main weight. "
+            "Every run was evaluated once on 200 fresh maps (seeds 800000 to 800199) that no earlier experiment used. A first launch with a budget of 1.5M steps was stopped at about 1.2M steps and discarded without ever being evaluated; the protocol was amended before any test evaluation. "
+            "The tables below are generated from `results/i2_per_run.csv`, `i2_summary.csv`, `i2_criteria.csv` and `docs/RESIDUAL_RUNS.md`; the one-seed result of Section 5.10 stays as a preliminary result.")
+    if not X.ok:
         return head + "\n\n**TBD.** The rerun files were not available when this document was generated; rerun `python deliverables/build_all.py` when they are added. Nothing is estimated here."
     doc = gtext("docs/RESIDUAL_RUNS.md")
-    cols = list(pr.columns)[:9]
-    tab = [[str(c) for c in cols] + ["Note (from docs/RESIDUAL_RUNS.md)"]]
+    means = run_means(doc)
+    pr, c = X.pr.sort_values(["weight_ratio", "seed"]).reset_index(drop=True), X.c
+    tab = [["Run", "Success", "Mean glide [deg]", "Rule glide [deg]", "Residual shift [deg]", "J ratio vs rule", "Success vs rule [points]", "J ratio vs planner", "Best val. step [M]"]]
     for _, r in pr.iterrows():
-        tab.append([f(v, 3) if isinstance(v, (float, np.floating)) else str(v) for v in [r[c] for c in cols]] + [note_for(doc, r[cols[0]])])
-    out = [head, "**One row per run.**\n\n" + md_table(tab, ["l"] + ["r"] * (len(cols) - 1) + ["l"]) + "\n\n" + cap("Residual RL (hybrid) rerun: one row per run, with a plain-language note")[1]]
-    if sm is not None:
-        out.append("**Summary over seeds.**\n\n" + generic_table(sm, maxcols=9) + "\n\n" + cap("Residual RL (hybrid) rerun: summary")[1])
-    if cr is not None:
-        out.append("**Pre-registered criteria (read from the file).**\n\n" + generic_table(cr, maxcols=10) + "\n\n" + cap("Residual RL (hybrid) rerun: criteria")[1])
-        shift = [c for c in cr.columns if re.search(r"shift|compensated", c, re.I)]
-        out.append("I claim that the hybrid learned the glide control only if the criteria file says the glide-learned test is met **and** the residual-shift caveat does not undo it: the rule alone already moves the glide between weights, so what counts is how much the *learned* correction shifts it" + (f" (columns {', '.join('`'+c+'`' for c in shift)} above)." if shift else ".") + " I do not claim more than the file shows.")
+        tab.append([f"weight {r.weight_ratio:g}, seed {int(r.seed)}", pct(r.test_success), f(r.glide_mean_deg, 1), f(r.compensated_glide_deg, 1), f(r.residual_glide_shift_deg, 2),
+                    f(r.J_ratio_vs_compensated, 3), f(r.success_diff_vs_compensated * 100, 1), f(r.J_ratio_vs_planner_energy, 3), f(r.best_val_step / 1e6, 1)])
+    out = [head, "**One row per run** (each run evaluated once on fresh maps 800000-800199; J ratios on maps both methods solve):\n\n" + md_table(tab, ["l"] + ["r"] * 8)
+           + "\n\n" + cap("Residual RL (hybrid) rerun: one row per run on fresh maps 800000-800199")[1]]
+    if means:
+        nt = [["Run", "What it means (from docs/RESIDUAL_RUNS.md)"]] + [[f"weight {r.weight_ratio:g}, seed {int(r.seed)}", means.get(r.run, "-")] for _, r in pr.iterrows()]
+        out.append("**A plain-language note for each run.**\n\n" + md_table(nt, ["l", "l"]) + "\n\n" + cap("Residual RL (hybrid) rerun: what each run means")[1])
+    lab = {"compensated": "Rule", "planner_energy": "Planner", "residual_rl_hybrid": "Residual RL (hybrid)", "plain_rl": "Plain RL (PPO), not retrained"}
+    st = [["Weight", "Method", "Seeds", "Success", "Mean glide [deg]", "J ratio vs rule [95% CI]", "Success vs rule [points, 95% CI]", "J ratio vs planner [95% CI]"]]
+    for w in (0.0, 1.0, 4.0):
+        for m in ("compensated", "planner_energy", "residual_rl_hybrid", "plain_rl"):
+            r = X.row(w, m)
+            if r is None:
+                continue
+            if m in ("compensated", "planner_energy"):
+                st.append([f"{w:g}", lab[m], "-", pct(r.success_mean), f(r.glide_mean_deg, 1), "1" if m == "compensated" else "-", "-", "1" if m == "planner_energy" else "-"])
+            else:
+                sd = f" ± {f(r.success_seed_std * 100, 1)}" if r.n_seeds > 1 else ""
+                st.append([f"{w:g}", lab[m], str(int(r.n_seeds)), pct(r.success_mean) + sd, f(r.glide_mean_deg, 1), f"{f(r.vs_compensated_J_ratio, 3)} {r.vs_compensated_J_ratio_ci}",
+                           f"{f(r.vs_compensated_success_diff * 100, 1)} {_pts_ci(r.vs_compensated_success_diff_ci)}", f"{f(r.vs_planner_energy_J_ratio, 3)} {r.vs_planner_energy_J_ratio_ci}"])
+    out.append("**Summary over seeds.** Success is the mean ± standard deviation over training seeds; confidence intervals are over maps (percentile bootstrap).\n\n" + md_table(st, ["l", "l", "r", "r", "r", "r", "r", "r"]) + "\n\n" + cap("Residual RL (hybrid) rerun: summary by weight, with the rule, the planner and plain RL (PPO)")[1])
+    g = lambda k: c[k]
+    yn = lambda b: "met" if b else "not met"
+    crt = [["Quantity", "Value"],
+           ["Seeds at weight 0 / 1 / 4", f"{int(g('n_seeds_r0'))} / {int(g('n_seeds_r1'))} / {int(g('n_seeds_r4'))}"],
+           ["Hybrid glide at weight 0 / weight 4 [deg]", f"{f(g('glide_r0_deg'), 1)} / {f(g('glide_r4_deg'), 1)}"],
+           ["Glide gap between weights 0 and 4 [deg] (needs at least 3)", f"{f(g('glide_gap_deg'), 2)} ({yn(g('part_gap_ge_3'))})"],
+           ["Gap of the compensated rule alone [deg]", f(g("compensated_glide_gap_deg"), 2)],
+           ["Part of the gap added by the learned correction [deg] (needs at least 1)", f"{f(g('residual_contribution_to_gap_deg'), 2)} ({yn(g('part_residual_contribution_ge_1'))})"],
+           ["Learned shift of the glide at weights 0 / 1 / 4 [deg]", f"{f(g('residual_shift_r0_deg'), 2)} / {f(g('residual_shift_r1_deg'), 2)} / {f(g('residual_shift_r4_deg'), 2)}"],
+           ["Main weight: J ratio vs rule [95% CI] (needs below 0.98)", f"{f(g('J_ratio_vs_comp_r1'), 3)} {g('J_ratio_vs_comp_r1_ci')} ({yn(g('part_J_and_success'))})"],
+           ["Main weight: success vs rule [points, 95% CI]", f"{f(g('success_diff_vs_comp_r1') * 100, 1)} {_pts_ci(g('success_diff_vs_comp_r1_ci'))}"],
+           ["Glide learned (letter of the test)", "yes" if g("glide_learned_letter_of_test") else "NO"],
+           ["Glide learned (with the learned-correction requirement)", "yes" if g("glide_learned_with_residual_contribution") else "NO"]]
+    for w in ("r0", "r1", "r4"):
+        crt.append([f"Beats the planner at weight {w[1:]}? (J ratio vs planner; success difference)", f"{'yes' if g('beats_planner_' + w) else 'NO'}; {g('J_ratio_vs_planner_' + w)}; {g('success_diff_vs_planner_' + w)}"])
+    out.append("**Pre-registered criteria (read from `results/i2_criteria.csv`).**\n\n" + md_table(crt, ["l", "l"]) + "\n\n" + cap("Residual RL (hybrid) rerun: pre-registered glide-learned and planner tests")[1])
+    out.append("![Residual RL (hybrid) rerun: the result of every run, by seed. Data: `results/i2_per_run.csv`.](assets/fig_resid_rerun.png)")
+    Nn = i2_numbers()
+    beats = any(bool(g("beats_planner_" + w)) for w in ("r0", "r1", "r4"))
+    out.append(
+        f"**What the rerun shows.** (1) The hybrid is consistently a little cheaper than the rule: the J ratio against the rule is {Nn['R2_JR']} over the {Nn['R2_N']} runs ({Nn['R2_BELOW']} of {Nn['R2_N']} below 1) and the success difference is "
+        f"{f(pr.success_diff_vs_compensated.min() * 100, 1)} to {f(pr.success_diff_vs_compensated.max() * 100, 1)} points. At the main weight (five seeds) the J ratio is {Nn['R2_J']}, a gain of about {f((1 - g('J_ratio_vs_comp_r1')) * 100, 1)}% whose interval just reaches 1. "
+        f"(2) The preliminary one-seed result of Section 5.10 (J ratio 0.970) was the lucky end of this spread; I keep it as preliminary. "
+        f"(3) **Glide learned: {Nn['R2_GL']}.** The glide gap between weights 0 and 4 is {Nn['R2_GAP']} degrees, but the compensated rule alone moves it by {Nn['R2_CGAP']} degrees and the learned correction changes the gap by {Nn['R2_RC']} degrees; "
+        f"the main-weight objective test ({Nn['R2_JMAIN']}, bar 0.98) is also not met. The weight dependence of the glide is the rule's. "
+        f"(4) **Beats the planner: {'yes' if beats else 'NO'}** at any weight (J ratio {Nn['R2_PLJ']} per run; success {Nn['R2_PLS']} points lower). "
+        f"(5) Against plain RL (PPO) at the main weight (five seeds, not retrained here) the hybrid reaches the goal less often ({Nn['R2_HS']} against {Nn['R2_PS']}, {Nn['R2_DPL']} lower) while the J ratio on maps both solve is {f(X.row(1.0, 'residual_rl_hybrid').vs_plain_rl_J_ratio, 3)} "
+        f"(CI {X.row(1.0, 'residual_rl_hybrid').vs_plain_rl_J_ratio_ci}, no difference): the hybrid stays tied to the route of the rule, and that route is what fails on hard maps.")
+    out.append("**What I did not do:** a residual on top of the planner, a per-step glide reward, and plain RL (PPO) retrained with the discount-consistency fix. The multi-objective method of Hayes et al. [@HAYES] stays unapplied because no weight-dependent glide was learned.")
     return "\n\n".join(out)
 
 
@@ -682,6 +783,7 @@ def numbers():
     N["TANMIN"] = f(tm, 3); N["GMIN"] = f(float(np.degrees(np.arctan(tm))), 1)
     hc_, pl_, hs_, cs_ = iq.pair(1.0, "residual_rl_hybrid", "compensated"), iq.pair(1.0, "residual_rl_hybrid", "planner_energy"), iq.row(1.0, "residual_rl_hybrid"), iq.row(1.0, "compensated")
     N["RES_J"] = f"$J$ ratio {f(hc_.J_ratio_mean,3)}, CI {f(hc_.J_ratio_ci_lo,3)} to {f(hc_.J_ratio_ci_hi,3)}" if hc_ is not None else TBD
+    N.update(i2_numbers())
     N["RES_S"] = f"{pct(hs_.success_mean)} vs {pct(cs_.success_mean)}" if hs_ is not None and cs_ is not None else TBD
     N["RES_PL"] = f"$J$ ratio {f(pl_.J_ratio_mean,3)}, CI {f(pl_.J_ratio_ci_lo,3)} to {f(pl_.J_ratio_ci_hi,3)}; success {f(pl_.success_diff*100,1)} points" if pl_ is not None else TBD
     for k, m in (("E_PL_S", "planner_energy"), ("E_ST_S", "straight"), ("E_CO_S", "compensated")):

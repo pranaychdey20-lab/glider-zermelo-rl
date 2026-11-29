@@ -17,7 +17,7 @@
   "label": "residual RL (hybrid)",
   "method": "rl",
   "reason": "success",
-  "time_h": 25.0,
-  "energy_kJ": 218.23174557706793
+  "time_h": 23.833333333333332,
+  "energy_kJ": 190.7944267406167
  }
 ]

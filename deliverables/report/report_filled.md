@@ -40,7 +40,7 @@
 
 **What I compare.** The work compares four families of controllers on identical, held-out, randomly generated current maps: a straight-line heading, a local current-compensated heuristic, a Dijkstra grid planner, and two kinds of reinforcement learning (RL) trained with Proximal Policy Optimization (PPO) [1]: **plain RL (PPO)**, where the network outputs the heading change and the glide angle itself and learns everything from scratch, and **residual RL (hybrid)**, where the compensated rule proposes the action and a small learned correction is added. Everything is reproducible on a CPU laptop from the repository. **This is a simulation study. Nothing in it is validated against a real glider.**
 
-I did the work in stages, and the report follows them in order. (1) I first built the simulator, the baseline controllers and the RL pipeline with a simple energy model (hotel power times time plus a turning cost, which I call the "legacy" model). (2) Because that model gave no real time-energy trade-off, I replaced it by a physics-informed buoyancy-pump model with the glide angle as a second action, and evaluated everything again on a fresh map split. (3) I then ran an observation study and tuned the learning method. (4) Finally I diagnosed why the learned policy does not use the glide control and ran a follow-up experiment, residual RL (a hybrid of a rule plus a learned correction, Section 5.10). The observation study and tuning is reported in Section 5.7.
+I did the work in stages, and the report follows them in order. (1) I first built the simulator, the baseline controllers and the RL pipeline with a simple energy model (hotel power times time plus a turning cost, which I call the "legacy" model). (2) Because that model gave no real time-energy trade-off, I replaced it by a physics-informed buoyancy-pump model with the glide angle as a second action, and evaluated everything again on a fresh map split. (3) I then ran an observation study and tuned the learning method. (4) Finally I diagnosed why the learned policy does not use the glide control and ran a follow-up experiment, residual RL (a hybrid of a rule plus a learned correction, Sections 5.10 and 5.11). The observation study and tuning is reported in Section 5.7.
 
 ## Literature review
 
@@ -78,7 +78,7 @@ Three of these papers were not only cited but *implemented*: Leonard and Graver 
 | **Leonard & Graver 2001** (glide physics) [2] | Derives how fast an underwater glider moves forward for a given glide angle from a lift/drag "polar". Steeper glide = faster but more pump strokes per km. | The steady-glide polar (ROGUE coefficients; their Table II reproduced within 1.6%). Calibrated to Spray (Rudnick & Cole). Combined with a cycle-energy model (structure from Yang 2022). The glide angle becomes a second action, 18.9-27.2 deg. | Coefficients are for an 11 kg lab vehicle; only the shape is used. Turning cost is 0. No battery capacity, so no mission range in km. |
 | **Gunnarson et al. 2021** (what the swimmer should sense) [3] | Trains RL swimmers that see (a) only the target's relative position, or that position plus (b) local flow velocity or (c) vorticity. Local velocity lifts success from 39% to 100%. Also: reward shaping scaled x10, relative (not absolute) position. | Their central observation study on my maps: (a) `goal` flow-blind, (b) `goal_current` + local current, (c) `full` (+ 5x5 patch, absolute position, coarse global map). 3 seeds each, 2M steps. The x10 shaping scale was tried as tuning config `shape10`. | Same order as the paper but small steps: success 56.3% (a), 60.8% (b), 64.8% (c). (b) beats (a) on success (+4.5 points, CI 2.0-7.0) but has a worse objective (J ratio 1.020, CI 1.004-1.035). (c) vs (b) and (c) vs (a): no significant J difference. x10 shaping: no effect (validation return 2.93 vs 2.89, within seed spread). Vorticity variant not run. |
 | **Mecanna et al. 2025** (how to make PPO work in flows) [4] | Benchmarks RL against a strong local heuristic ("surfing"). Shows PPO only matches it after careful tuning: obs normalisation, LR annealing, target KL 0.02, clip 0.1, entropy 0, separate small actor/critic, best agent kept, many seeds. | In the buoyancy study: VecNormalize, LR decay, target KL 0.02, validation checkpoint selection, and the `compensated` local heuristic as the fair baseline. In the tuning study: six documented tuning configs, chosen on validation only: clip 0.1, entropy 0.005, initial std 0.37, Mecanna nets (2x40 / 2x100) + clip 0.1, shaping x10, glide gain x3. The best (`tune_std`) got 5 seeds. | No config moved the glide off the action midpoint (22.8-23.3 deg vs 23.0). The best gain (+0.18 validation return) is below the reference's seed std (0.25). On the test maps the tuned plain RL (PPO) reaches 67.5% vs the planner's 87.5% and does not beat straight-line or compensated on the objective. Separate actor/critic learning rates (paper: 1e-4 / 1e-3) were not tried. |
-| **Johannink et al. 2019** (residual RL) - fourth paper applied, the residual-RL study [15] | Keep a hand-written controller and let RL learn only a small correction added to its action; the learner starts from the controller's behaviour instead of from scratch. | **HYBRID, not RL from scratch.** `env.action_mode: residual`: action = the unchanged `compensated` rule's (heading change, glide) + a learned residual (heading +/-15 deg per step, glide +/-4 deg), policy mean zero-initialised so the untrained agent IS the rule. Together with gamma 0.999 and gamma-correct potential shaping. Weights 0, 1, 4; 1M steps. | Fresh maps 700000-700199, **seed 0 only** (seeds 1-2 lost to a container restart). At the main weight the hybrid beats the rule on J by 3% (J ratio 0.970, CI 0.949-0.991; success 57.5% vs 57.0%), so the pre-registered "glide learned" test is formally met (glide 26.2 deg at weight 0 vs 22.9 at weight 4 = 3.3 deg). But the rule alone already moves 4.2 deg; the residual moved the glide by -1.0 / -0.0 deg, so the weight-dependence is the rule's, not learned. Far below the planner (success -31 points, J ratio 1.18, CI 1.13-1.25) and 8.7 points below the tuning study's plain RL on success. |
+| **Johannink et al. 2019** (residual RL) - fourth paper applied, Tracks I/I2 [15] | Keep a hand-written controller and let RL learn only a small correction added to its action; the learner starts from the controller's behaviour instead of from scratch. | **Residual RL (hybrid), not RL from scratch.** `env.action_mode: residual`: action = the unchanged `compensated` rule's (heading change, glide) + a learned residual (heading +/-15 deg per step, glide +/-4 deg), policy mean zero-initialised so the untrained agent IS the rule. With gamma 0.999 and gamma-correct potential shaping. Final: 2M steps, weights 0 / 1 / 4 with 3 / 5 / 3 seeds. | Fresh maps 800000-800199, once. **Applied, small effect, glide NOT learned.** Main weight: J ratio vs rule 0.987 (CI 0.972-1.001), success +2.3 points (CI +0.2 to +4.6); fails the pre-registered 0.98 bar. Glide gap weight 0 vs 4 = 3.6 deg, but the rule alone moves 4.1 deg (learned correction -0.5 deg). Far below the planner (J 1.18, success -33 points) and 14 points below Plain RL on success. The preliminary 1-seed 1M result (J 0.970, maps 700000-700199) was at the lucky end. |
 | **Hayes et al. 2022** (multi-objective RL, one policy for all weights) [14] | One policy, conditioned on the time/energy preference, traces a Pareto front. | **Not applied.** It was gated on a pre-registered "glide learned" test: glide changes by at least 3 deg between energy weights 0 and 4, and J is no worse than compensated. Both glide diagnostics failed it. | The glide moved only 0.24 deg (split) and 0.30 deg (discrete) between weights 0 and 4. A preference input cannot help a policy that does not use its glide. |
 
 Table: Table 2. The papers I implemented: what they do, what I did, what did not work or was not done
@@ -392,10 +392,10 @@ The mean of the policy output is initialised to zero, so the untrained agent *is
 | :--- | :--- | :--- |
 | What the network outputs | The heading change and the glide angle themselves | A small correction (heading up to 15 degrees, glide up to 4 degrees) added to the action of the compensated rule |
 | Starting point | A random initial policy; its glide starts at the middle of the range (23 degrees) | The untrained agent *is* the rule (the correction starts at zero) |
-| Seeds and steps | 5 seeds, 2M steps at the main weight (Section 5.7) | Preliminary: 1 seed, 1M steps (Section 5.10). Rerun: 11 runs, 2M steps (5 seeds at weight 1) (Section 5.11; TBD: results not yet available) |
+| Seeds and steps | 5 seeds, 2M steps at the main weight (Section 5.7) | Preliminary: 1 seed, 1M steps (Section 5.10). Rerun: 11 runs, 2M steps (5 seeds at weight 1) (Section 5.11; files present) |
 | Glide | Has a glide action and is trained on it, but ignores it (mean glide about 23 degrees, the action midpoint) | The glide is the rule's glide plus a bounded correction; the weight dependence comes from the rule |
-| Strengths | Learns everything from scratch; reaches the goal more often (67.5% ± 2.9) than the straight line (57.5%) and the compensated rule (54.5%) | Starts from a sensible behaviour; slightly better weighted cost than the rule at the main weight (preliminary result) |
-| Weaknesses | Ignores the glide; level with the straight line and the rule on the weighted objective; clearly worse than the planner | Limited by the rule; success equal to the rule's and below plain RL; still far below the planner |
+| Strengths | Learns everything from scratch; reaches the goal more often (67.5% ± 2.9) than the straight line (57.5%) and the compensated rule (54.5%) | Starts from a sensible behaviour; slightly better weighted cost than the rule (J ratio 0.987 at the main weight, five seeds) |
+| Weaknesses | Ignores the glide; level with the straight line and the rule on the weighted objective; clearly worse than the planner | Limited by the rule; success only 2.3 points above the rule's and 14 points below plain RL; still far below the planner; the glide is the rule's |
 
 Table: Table 6. The two kinds of RL used in this work
 
@@ -443,7 +443,7 @@ The protocol was written before any test result existed (`docs/EVAL_PROTOCOL.md`
 | 6. Tuning study | six PPO variants (clip 0.1, entropy 0.005, initial std 0.37, small separate networks, shaping x10, glide gain x3); diagnostics split and discrete | 3 seeds each, 2M steps; best variant 5 seeds | variant chosen on validation 10000-10099; fresh 500000-500199 once | glide outside 22-24 degrees and return gain above the reference seed std; glide-learned criterion |
 | 7. Glide analysis | action-path check; still-water cost; signal-to-noise; discount proof of concept (0.99 vs 0.999) | proof of concept: 1 seed, 1M steps, weights 0 and 4 | validation maps only | glide change of at least 3 degrees between weights 0 and 4 |
 | 8. Residual RL, preliminary | residual RL (hybrid) at weights 0, 1, 4; plain RL with the consistency fix at weights 0 and 4 | 1 seed each, 1M steps (weight 4 ablation: 400k checkpoint) | fresh 700000-700199 once | glide-learned test; J ratio vs the rule at weight 1; beats the planner? |
-| 9. Residual RL, rerun | residual RL (hybrid) at weights 0, 1, 4 | 11 runs (5 seeds at weight 1), 2M steps | fresh 800000-800199 once (TBD: results not yet available) | as in study 8 |
+| 9. Residual RL, rerun | residual RL (hybrid) at weights 0, 1, 4 | 11 runs (5 seeds at weight 1), 2M steps | fresh 800000-800199 once (files present) | as in study 8 |
 
 Table: Table 7. Every experiment with its configuration
 
@@ -812,7 +812,7 @@ Table: Table 24. Proof of concept: does fixing the discount make PPO use the gli
 
 Residual RL [15] is a **hybrid** controller, not plain RL (PPO) from scratch: a hand-written rule (here the current-compensated rule) proposes the heading change and the glide, and a learned policy adds a bounded correction (heading up to 15 degrees per step, glide up to 4 degrees), with the policy initialised so that the untrained agent *is* the rule. It was the first idea in the ranking of Section 5.9. I combined it with the discount-consistency fix ($\gamma=0.999$ and discount-consistent potential shaping) and trained it at the three weights 0, 1 and 4. This section is generated from `results/i_*.csv` and `docs/WHAT_EACH_PAPER_DID.md`.
 
-**Setup and caveats.** The final models were evaluated once on fresh maps 700000 to 700199 (200 maps, a third fresh split), pre-registered in `docs/EVAL_PROTOCOL.md` before training. **I trained for 1M steps (not 2M) and with only one training seed per cell**, because a container restart killed the other two seeds; the consistency-fix-only run at weight 4 uses its 400k-step validation checkpoint. The residual agent is evaluated at weights 0, 1 and 4; the plain-RL ablation at weights 0 and 4 only. With one seed the confidence intervals reflect map variation only, not training variation.
+**Setup and caveats.** The final models were evaluated once on fresh maps 700000 to 700199 (200 maps, a third fresh split), pre-registered in `docs/EVAL_PROTOCOL.md` before training. **This is a preliminary result: I trained for 1M steps (not 2M) and with only one training seed per cell** (the 5-seed rerun of Section 5.11 shows that its main-weight J ratio of 0.970 was the lucky end of the spread), because a container restart killed the other two seeds; the consistency-fix-only run at weight 4 uses its 400k-step validation checkpoint. The residual agent is evaluated at weights 0, 1 and 4; the plain-RL ablation at weights 0 and 4 only. With one seed the confidence intervals reflect map variation only, not training variation.
 
 **Results.**
 
@@ -846,29 +846,106 @@ Table: Table 26. Glide-learned test and planner comparison for the residual hybr
 
 The pre-registered "glide learned" test is **met on its letter** for the hybrid: the glide differs by 3.3 degrees between weights 0 and 4 (at least 3 needed), the objective is better than the rule's and success is not lower. **But I do not claim that plain RL (PPO) learned the glide control.** The compensated rule alone already moves its glide by 4.2 degrees between those weights, and the learned residual shifts the glide by only -1.0 and -0.0 degrees at weights 0 and 4. The weight dependence therefore comes from the rule, not from learning. The ablation with only the consistency fix (plain RL) moved the glide by 0.19 degrees, so it fails the test, as the proof of concept in Section 5.9 did.
 
-**What I did not do:** more seeds, 2M steps, a residual on the planner (the planner's lead is mostly route choice), a per-step glide reward, and the multi-objective method of Hayes et al. [14], which I still did not apply because no weight-dependent glide was learned.
+**What I did not do in this preliminary run:** more seeds and 2M steps (done in Section 5.11), a residual on the planner (the planner's lead is mostly route choice), a per-step glide reward, and the multi-objective method of Hayes et al. [14], which I still did not apply because no weight-dependent glide was learned.
 
 ## Residual RL (hybrid) rerun: 11 runs, 2M steps
 
-I reran the residual RL (hybrid) experiment with 11 training runs of 2M steps (seeds 0-2 at the energy weights 0, 1 and 4, plus seeds 3-4 at weight 1, so five seeds at the main weight), to replace the preliminary one-seed result of Section 5.10, which I keep as preliminary. This section is generated from `results/i2_per_run.csv`, `i2_summary.csv`, `i2_criteria.csv` and `docs/RESIDUAL_RUNS.md`.
+I reran the residual RL (hybrid) experiment with 11 training runs of 2M steps: seeds 0 to 2 at the energy weights 0, 1 and 4, plus seeds 3 and 4 at weight 1, so five seeds at the main weight. Every run was evaluated once on 200 fresh maps (seeds 800000 to 800199) that no earlier experiment used. A first launch with a budget of 1.5M steps was stopped at about 1.2M steps and discarded without ever being evaluated; the protocol was amended before any test evaluation. The tables below are generated from `results/i2_per_run.csv`, `i2_summary.csv`, `i2_criteria.csv` and `docs/RESIDUAL_RUNS.md`; the one-seed result of Section 5.10 stays as a preliminary result.
 
-**TBD.** The rerun files were not available when this document was generated; rerun `python deliverables/build_all.py` when they are added. Nothing is estimated here.
+**One row per run** (each run evaluated once on fresh maps 800000-800199; J ratios on maps both methods solve):
+
+| Run | Success | Mean glide [deg] | Rule glide [deg] | Residual shift [deg] | J ratio vs rule | Success vs rule [points] | J ratio vs planner | Best val. step [M] |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| weight 0, seed 0 | 57.5% | 26.5 | 27.2 | -0.72 | 0.985 | 3.0 | 1.152 | 1.2 |
+| weight 0, seed 1 | 57.5% | 26.7 | 27.2 | -0.51 | 0.986 | 3.0 | 1.132 | 1.0 |
+| weight 0, seed 2 | 58.5% | 26.7 | 27.2 | -0.44 | 0.971 | 4.0 | 1.143 | 1.2 |
+| weight 1, seed 0 | 56.0% | 24.0 | 24.1 | -0.09 | 0.984 | 1.5 | 1.167 | 0.6 |
+| weight 1, seed 1 | 57.0% | 23.7 | 24.1 | -0.45 | 0.981 | 2.5 | 1.180 | 0.6 |
+| weight 1, seed 2 | 57.0% | 24.0 | 24.1 | -0.08 | 0.987 | 2.5 | 1.176 | 1.4 |
+| weight 1, seed 3 | 57.0% | 23.9 | 24.1 | -0.17 | 0.997 | 2.5 | 1.188 | 2.0 |
+| weight 1, seed 4 | 57.0% | 23.9 | 24.1 | -0.19 | 0.984 | 2.5 | 1.175 | 1.8 |
+| weight 4, seed 0 | 57.5% | 22.9 | 23.1 | -0.21 | 0.977 | 3.0 | 1.232 | 1.8 |
+| weight 4, seed 1 | 55.0% | 23.2 | 23.1 | 0.05 | 1.002 | 0.5 | 1.221 | 0.4 |
+| weight 4, seed 2 | 58.0% | 23.1 | 23.1 | 0.01 | 1.000 | 3.5 | 1.246 | 0.8 |
+
+Table: Table 27. Residual RL (hybrid) rerun: one row per run on fresh maps 800000-800199
+
+**A plain-language note for each run.**
+
+| Run | What it means (from docs/RESIDUAL_RUNS.md) |
+| :--- | :--- |
+| weight 0, seed 0 | on J it is practically the rule (within 2%); it reaches the goal more often than the rule (+3.0 points); the residual made the glide shallower by 0.7 deg. |
+| weight 0, seed 1 | on J it is practically the rule (within 2%); it reaches the goal more often than the rule (+3.0 points); the residual made the glide shallower by 0.5 deg. Its best validation checkpoint came early (1.0M of 2.0M steps): more training did not improve it on validation. |
+| weight 0, seed 2 | the learned correction made the rule's flights 2.9% cheaper on J; it reaches the goal more often than the rule (+4.0 points); the glide is essentially the rule's (residual shift below 0.5 deg). |
+| weight 1, seed 0 | on J it is practically the rule (within 2%); it reaches the goal about as often as the rule; the glide is essentially the rule's (residual shift below 0.5 deg). Its best validation checkpoint came early (0.6M of 2.0M steps): more training did not improve it on validation. |
+| weight 1, seed 1 | on J it is practically the rule (within 2%); it reaches the goal about as often as the rule; the glide is essentially the rule's (residual shift below 0.5 deg). Its best validation checkpoint came early (0.6M of 2.0M steps): more training did not improve it on validation. |
+| weight 1, seed 2 | on J it is practically the rule (within 2%); it reaches the goal about as often as the rule; the glide is essentially the rule's (residual shift below 0.5 deg). |
+| weight 1, seed 3 | on J it is practically the rule (within 2%); it reaches the goal about as often as the rule; the glide is essentially the rule's (residual shift below 0.5 deg). |
+| weight 1, seed 4 | on J it is practically the rule (within 2%); it reaches the goal about as often as the rule; the glide is essentially the rule's (residual shift below 0.5 deg). |
+| weight 4, seed 0 | the learned correction made the rule's flights 2.3% cheaper on J; it reaches the goal more often than the rule (+3.0 points); the glide is essentially the rule's (residual shift below 0.5 deg). |
+| weight 4, seed 1 | on J it is practically the rule (within 2%); it reaches the goal about as often as the rule; the glide is essentially the rule's (residual shift below 0.5 deg). Its best validation checkpoint came early (0.4M of 2.0M steps): more training did not improve it on validation. |
+| weight 4, seed 2 | on J it is practically the rule (within 2%); it reaches the goal more often than the rule (+3.5 points); the glide is essentially the rule's (residual shift below 0.5 deg). Its best validation checkpoint came early (0.8M of 2.0M steps): more training did not improve it on validation. |
+
+Table: Table 28. Residual RL (hybrid) rerun: what each run means
+
+**Summary over seeds.** Success is the mean ± standard deviation over training seeds; confidence intervals are over maps (percentile bootstrap).
+
+| Weight | Method | Seeds | Success | Mean glide [deg] | J ratio vs rule [95% CI] | Success vs rule [points, 95% CI] | J ratio vs planner [95% CI] |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | Rule | - | 54.5% | 27.2 | 1 | - | - |
+| 0 | Planner | - | 93.5% | 27.2 | - | - | 1 |
+| 0 | Residual RL (hybrid) | 3 | 57.8% ± 0.6 | 26.6 | 0.981 [0.962, 1.002] | 3.3 [+0.7, +6.2] | 1.142 [1.119, 1.221] |
+| 1 | Rule | - | 54.5% | 24.1 | 1 | - | - |
+| 1 | Planner | - | 90.0% | 20.9 | - | - | 1 |
+| 1 | Residual RL (hybrid) | 5 | 56.8% ± 0.4 | 23.9 | 0.987 [0.972, 1.001] | 2.3 [+0.2, +4.6] | 1.177 [1.153, 1.256] |
+| 1 | Plain RL (PPO), not retrained | 5 | 70.8% ± 3.5 | 23.2 | 1.022 [0.972, 1.060] | 16.3 [+10.7, +22.5] | 1.203 [1.187, 1.283] |
+| 4 | Rule | - | 54.5% | 23.1 | 1 | - | - |
+| 4 | Planner | - | 89.0% | 19.4 | - | - | 1 |
+| 4 | Residual RL (hybrid) | 3 | 56.8% ± 1.6 | 23.1 | 0.993 [0.979, 1.004] | 2.3 [-0.2, +4.8] | 1.233 [1.199, 1.366] |
+
+Table: Table 29. Residual RL (hybrid) rerun: summary by weight, with the rule, the planner and plain RL (PPO)
+
+**Pre-registered criteria (read from `results/i2_criteria.csv`).**
+
+| Quantity | Value |
+| :--- | :--- |
+| Seeds at weight 0 / 1 / 4 | 3 / 5 / 3 |
+| Hybrid glide at weight 0 / weight 4 [deg] | 26.6 / 23.1 |
+| Glide gap between weights 0 and 4 [deg] (needs at least 3) | 3.58 (met) |
+| Gap of the compensated rule alone [deg] | 4.09 |
+| Part of the gap added by the learned correction [deg] (needs at least 1) | -0.51 (not met) |
+| Learned shift of the glide at weights 0 / 1 / 4 [deg] | -0.55 / -0.20 / -0.05 |
+| Main weight: J ratio vs rule [95% CI] (needs below 0.98) | 0.987 [0.972, 1.001] (not met) |
+| Main weight: success vs rule [points, 95% CI] | 2.3 [+0.2, +4.6] |
+| Glide learned (letter of the test) | NO |
+| Glide learned (with the learned-correction requirement) | NO |
+| Beats the planner at weight 0? (J ratio vs planner; success difference) | NO; 1.142 [1.119, 1.221]; -0.357 [-0.423, -0.295] |
+| Beats the planner at weight 1? (J ratio vs planner; success difference) | NO; 1.177 [1.153, 1.256]; -0.332 [-0.397, -0.273] |
+| Beats the planner at weight 4? (J ratio vs planner; success difference) | NO; 1.233 [1.199, 1.366]; -0.322 [-0.385, -0.263] |
+
+Table: Table 30. Residual RL (hybrid) rerun: pre-registered glide-learned and planner tests
+
+![Figure 10. Residual RL (hybrid) rerun: the result of every run, by seed. Data: `results/i2_per_run.csv`.](assets/fig_resid_rerun.png)
+
+**What the rerun shows.** (1) The hybrid is consistently a little cheaper than the rule: the J ratio against the rule is 0.971 to 1.002 over the 11 runs (9 of 11 below 1) and the success difference is 0.5 to 4.0 points. At the main weight (five seeds) the J ratio is 0.987 (CI [0.972, 1.001]), a gain of about 1.3% whose interval just reaches 1. (2) The preliminary one-seed result of Section 5.10 (J ratio 0.970) was the lucky end of this spread; I keep it as preliminary. (3) **Glide learned: NO.** The glide gap between weights 0 and 4 is 3.6 degrees, but the compensated rule alone moves it by 4.1 degrees and the learned correction changes the gap by -0.5 degrees; the main-weight objective test (0.987, bar 0.98) is also not met. The weight dependence of the glide is the rule's. (4) **Beats the planner: NO** at any weight (J ratio 1.13 to 1.25 per run; success 32 to 36 points lower). (5) Against plain RL (PPO) at the main weight (five seeds, not retrained here) the hybrid reaches the goal less often (56.8% against 70.8%, 14 points lower) while the J ratio on maps both solve is 1.003 (CI [0.978, 1.048], no difference): the hybrid stays tied to the route of the rule, and that route is what fails on hard maps.
+
+**What I did not do:** a residual on top of the planner, a per-step glide reward, and plain RL (PPO) retrained with the discount-consistency fix. The multi-objective method of Hayes et al. [14] stays unapplied because no weight-dependent glide was learned.
 
 ## Demonstrations
 
 Videos cannot play inside a Word document, so the figures below show still frames from the animations. The animation files are in `results/figures/` and `HOWTOUSE.md` gives the command for each.
 
 * **`demo_plain_rl_val10006`** (`deliverables/assets/demos/demo_plain_rl_val10006.mp4` / `.gif`): the buoyancy model with my best tuned **plain RL (PPO)** agent (`results/models/e_best_tune_std_s0.zip`) against the straight line and the energy-aware planner. Live command: `python deliverables/make_demo.py --kind plain --map 10006`.
-* **`demo_residual_rl_val10006`** (`deliverables/assets/demos/demo_residual_rl_val10006.mp4` / `.gif`): the **residual RL (hybrid)** agent (`results/models/i_res_r1_s0.zip`) against the compensated rule and the energy-aware planner. Live command: `python deliverables/make_demo.py --kind residual --map 10006`.
+* **`demo_residual_rl_val10006`** (`deliverables/assets/demos/demo_residual_rl_val10006.mp4` / `.gif`): the **residual RL (hybrid)** agent (`results/models/i2_res_r1_s0.zip`) against the compensated rule and the energy-aware planner. Live command: `python deliverables/make_demo.py --kind residual --map 10006`.
 * **`demo_3way_val10006`**, **`demo_heldout_gyre_test100000`**, **`demo_rl_failure_val10000`** (in `deliverables/assets/demos/`): recorded earlier with my first (legacy) energy model and the small committed plain RL (PPO) model `results/models/main_s0.zip`; `python run_all.py` regenerates the originals in `results/figures/`, whose legends read "RL (PPO)", and the copies here read "plain RL (PPO)".
 
-![Figure 10. Frames of `demo_residual_rl_val10006` (start, middle, end), residual RL (hybrid).](assets/frames/demo_residual_rl_val10006_montage.png)
+![Figure 11. Frames of `demo_residual_rl_val10006` (start, middle, end), residual RL (hybrid).](assets/frames/demo_residual_rl_val10006_montage.png)
 
-![Figure 11. Frames of `demo_3way_val10006` (start, middle, end), legacy model. Red: straight line (captured by an eddy); orange: time-optimal planner; green: PPO.](assets/frames/demo_3way_val10006_montage.png)
+![Figure 12. Frames of `demo_3way_val10006` (start, middle, end), legacy model. Red: straight line (captured by an eddy); orange: time-optimal planner; green: PPO.](assets/frames/demo_3way_val10006_montage.png)
 
-![Figure 12. Frames of `demo_heldout_gyre_test100000` (start, middle, end), legacy model, held-out double gyre.](assets/frames/demo_heldout_gyre_test100000_montage.png)
+![Figure 13. Frames of `demo_heldout_gyre_test100000` (start, middle, end), legacy model, held-out double gyre.](assets/frames/demo_heldout_gyre_test100000_montage.png)
 
-![Figure 13. Frames of `demo_rl_failure_val10000` (start, middle, end), legacy model, a case where plain RL (PPO) fails.](assets/frames/demo_rl_failure_val10000_montage.png)
+![Figure 14. Frames of `demo_rl_failure_val10000` (start, middle, end), legacy model, a case where plain RL (PPO) fails.](assets/frames/demo_rl_failure_val10000_montage.png)
 
 ## Discussion
 
@@ -876,7 +953,7 @@ Videos cannot play inside a Word document, so the figures below show still frame
 * **What the results say about plain RL (PPO).** With the same information as the planner, PPO as trained here does not beat the classical planner, in either energy model, with or without the two implemented papers' recipes. This is consistent with the original swimmer study [3], where RL with velocity sensing was 15 to 23% slower than a full-knowledge optimal-control solution on three example pairs, but the setups differ and the numbers are not directly comparable.
 * **What the implemented papers did and did not do.** The observation study reproduced the direction of [3] (more flow information, more success) with much smaller steps. The PPO recipe of [4] together with the six tuning configurations improved the objective slightly over the untuned agent but left plain RL (PPO) statistically level with the straight line and the local heuristic on the objective.
 * **What is not shown.** That plain RL (PPO) *cannot* learn the glide control. My small fixes did not work, and the one-glide-only diagnostic was worse than a one-line rule, but the closer look in Section 5.9 shows that at the main weight there is little to gain from the glide, so the unlearned glide explains only part of the gap to the planner; the larger part is route choice. Longer training, other algorithms and a CNN on the map were not tried.
-* **What the hybrid showed.** Starting from the rule helped a little on the weighted cost at the main weight, but the improvement is small, comes from one seed, and does not change the ranking: the planner is still clearly better, and the glide dependence on the energy weight is the rule's, not learned.
+* **What the hybrid showed.** Starting from the rule helps a little on the weighted cost (J ratio 0.987 (CI [0.972, 1.001]) at the main weight over five seeds; the one-seed 0.970 was the lucky end), but the improvement is small and does not change the ranking: the planner is still clearly better, the hybrid reaches the goal less often than plain RL (PPO) (56.8% against 70.8% at the main weight), and the glide dependence on the energy weight is the rule's, not learned.
 * **Why the null result is still useful.** It shows that a global map, a richer action and published tuning advice did not close the gap, that a strong local heuristic is a necessary baseline, and that a pre-registered gate (glide learned?) prevented applying a multi-objective method to a policy that ignores one of its controls.
 
 # Conclusion
@@ -887,7 +964,7 @@ I built a reproducible simulator of an underwater glider navigating synthetic cu
 2. **Observation study (Gunnarson).** Flow-blind 56.3% ± 2.8, plus local current 60.8% ± 4.6, full observation 64.8% ± 2.3: the same direction as the original paper, but a small effect.
 3. **The glide control was never learned.** The mean glide stayed near the action midpoint in every configuration and at every energy weight. My small fixes (six tuning configurations) did not move it, and the glide-learned criterion failed in both diagnostics. **I therefore did not apply the multi-objective method of Hayes et al.**; it is a next step, not part of this work. The closer look (Section 5.9) found no bug in the action path and shows why the effect is small: at the main weight a perfect glide is worth only about 1 to 3% of the objective, the planner's lead is mostly route choice, the learning signal for the glide is noise-dominated, and fixing the discount factor alone did not help.
 4. A real time-energy trade-off exists for the planner and for the heuristic through the glide angle (planner: on the 82 common maps, weight ratio 0 gives 21.0 h and 206.9 kJ, ratio 4 gives 25.3 h and 157.8 kJ; paired ratios 0.84 for time and 1.32 for energy, ratio 0 over ratio 4), but not for plain RL (PPO).
-5. **Follow-up: residual RL, a hybrid of the compensated rule and a learned correction** (Section 5.10; one seed, 1M steps, fresh maps 700000 to 700199). At the main weight the hybrid beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points) and has lower success than my best plain RL. The pre-registered glide-learned test is met on its letter, but the weight dependence of the glide comes from the rule, not from learning, so I do not claim that plain RL (PPO) learned the glide control.
+5. **Follow-up: residual RL, a hybrid of the compensated rule and a learned correction** (Sections 5.10 and 5.11; 11 runs of 2M steps, five seeds at the main weight, fresh maps 800000 to 800199, evaluated once). The hybrid is consistently a little cheaper than the rule: at the main weight the J ratio is 0.987 (CI [0.972, 1.001]), and over all runs it is 0.971 to 1.002 (9 of 11 below 1), with success 2.3 points higher at the main weight. My earlier one-seed result (J ratio 0.970) was the lucky end of this spread and stays preliminary. The pre-registered glide-learned test is **not** met (glide learned: NO): the glide gap of 3.6 degrees between weights 0 and 4 is the rule's (4.1 degrees), and the learned correction changes it by -0.5 degrees. The hybrid does not beat the planner at any weight (J ratio 1.13 to 1.25; success 32 to 36 points lower), and at the main weight it reaches the goal less often than plain RL (PPO) (56.8% against 70.8%). I therefore do not claim that either kind of RL learned the glide control.
 6. The earlier legacy-model results, with a weaker energy model, give the same ordering (Plain RL (PPO) above straight-line, below the planner).
 
 ## Limitations
@@ -902,7 +979,7 @@ I built a reproducible simulator of an underwater glider navigating synthetic cu
 
 ## Future work
 
-1. Residual RL (hybrid) with more seeds and 2M steps, and a residual on top of the planner, where the gap is route choice.
+1. A residual on top of the planner, where the gap is route choice, and plain RL (PPO) retrained with the discount-consistency fix (the residual rerun already used more seeds and 2M steps).
 2. A low-noise glide signal (a per-step glide reward as a labelled ablation) and judging the glide at the weights where it matters (0 and 4).
 3. Longer training, or a convolutional network on the coarse current map.
 4. The multi-objective method of Hayes et al. [14], only after a weight-dependent glide is really learned.

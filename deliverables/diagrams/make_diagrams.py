@@ -180,6 +180,44 @@ def glide_polar():
     fig.tight_layout(); fig.savefig(OUT / "fig_glide_polar.png", dpi=200); plt.close(fig)
 
 
+def resid_rerun():
+    """Per-seed result of the final residual-RL rerun, redrawn with plain titles (data: results/i2_*.csv)."""
+    import pandas as pd
+    pr_p, sm_p = ROOT / "results" / "i2_per_run.csv", ROOT / "results" / "i2_summary.csv"
+    if not pr_p.exists() or not sm_p.exists():
+        return
+    pr, sm = pd.read_csv(pr_p), pd.read_csv(sm_p)
+    sm = sm[sm.status.astype(str).str.startswith("final")]
+    ws = [0.0, 1.0, 4.0]; xs = {0.0: 0, 1.0: 1, 4.0: 2}
+    fig, ax = plt.subplots(1, 3, figsize=(13.5, 4.6))
+    def line(a, m, col, lab, mk, key):
+        d = sm[sm.method == m].sort_values("ratio")
+        a.plot([xs[r] for r in d.ratio], d[key], marker=mk, color=col, label=lab, lw=1.8, ms=8)
+    for a, key, yl in ((ax[0], "glide_mean_deg", "mean glide [deg]"), (ax[1], "success_mean", "success rate")):
+        line(a, "compensated", "#1f77b4", "compensated rule", "s", key)
+        line(a, "planner_energy", "#8e44ad", "planner (energy-aware)", "^", key)
+        line(a, "straight", "#c0392b", "straight line", "v", key)
+        a.set_ylabel(yl, fontsize=13)
+    jit = {0.0: -0.06, 1.0: 0.0, 4.0: 0.06}
+    for a, col in ((ax[0], "glide_mean_deg"), (ax[1], "test_success"), (ax[2], "J_ratio_vs_compensated")):
+        for _, r in pr.iterrows():
+            a.plot(xs[r.weight_ratio] + jit[r.weight_ratio] + 0.02 * (r.seed - 1), r[col], "o", color="#2e8b3e", ms=7, label="residual RL (hybrid), one dot per seed" if (r.run == pr.run.iloc[0] and a is ax[0]) else None)
+    pl = sm[(sm.method == "plain_rl") & (sm.ratio == 1.0)]
+    if len(pl):
+        ax[0].plot(1, pl.glide_mean_deg.iloc[0], "D", color="#e08a00", ms=9, label="plain RL (PPO), 5 seeds")
+        ax[1].plot(1, pl.success_mean.iloc[0], "D", color="#e08a00", ms=9)
+    ax[2].axhline(1.0, color="#1f77b4", lw=1.5); ax[2].axhline(0.98, color="grey", lw=1, ls="--")
+    ax[2].set_ylabel("J ratio vs compensated rule (paired)", fontsize=13)
+    ax[2].text(2.1, 0.9805, "0.98 bar", fontsize=11, color="grey", ha="right", va="bottom")
+    for a, t in zip(ax, ("Mean glide", "Success on 200 fresh maps", "Weighted cost against the rule")):
+        a.set_xticks([0, 1, 2]); a.set_xticklabels(["0", "1", "4"], fontsize=12); a.set_xlabel("energy weight / time weight", fontsize=13)
+        a.set_title(t, fontsize=14); a.tick_params(labelsize=12); a.set_xlim(-0.35, 2.35)
+    h, l = ax[0].get_legend_handles_labels()
+    fig.legend(h, l, fontsize=12, loc="lower center", ncol=5, frameon=False)
+    fig.suptitle("Residual RL (hybrid) rerun, fresh maps 800000-800199: every run", fontsize=15)
+    fig.tight_layout(rect=(0, 0.07, 1, 1)); fig.savefig(OUT / "fig_resid_rerun.png", dpi=170); plt.close(fig)
+
+
 if __name__ == "__main__":
-    system_overview(); control_loop(); energy_flow(); rl_pipeline(); eval_protocol(); fields_and_div(); glide_polar()
+    system_overview(); control_loop(); energy_flow(); rl_pipeline(); eval_protocol(); fields_and_div(); glide_polar(); resid_rerun()
     print("diagrams written to", OUT)
