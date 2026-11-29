@@ -52,7 +52,7 @@ From Gunnarson: the reward form with progress shaping, the observation study (fl
 
 **13. Which papers did you read in full, and which did you implement?**
 
-Read in full: Leonard and Graver, Gunnarson et al., Mecanna et al., Braghin et al.; Yang et al. only in the parts used. Every other paper only through its abstract or record page. Implemented: Leonard and Graver (glide physics), Gunnarson (observation study), Mecanna (PPO recipe) and, as the follow-up, Johannink (residual RL), with Yang supporting the energy model. I did not apply Hayes (my criterion failed) and did not implement Zhang (I only found the paper and its code).
+Read in full: Leonard and Graver, Gunnarson et al., Mecanna et al., Braghin et al.; Yang et al. only in the parts used. Every other paper only through its abstract or record page. Implemented: Leonard and Graver (glide physics), Gunnarson (observation study), Mecanna (PPO recipe) and, as the follow-up, Johannink (residual RL, as a hybrid of a rule and a learned correction), with Yang supporting the energy model. I did not apply Hayes (my criterion failed) and did not implement Zhang (I only found the paper and its code).
 
 **14. What is novel?**
 
@@ -60,6 +60,6 @@ Not the idea of RL for gliders (several papers exist). What I can claim is an op
 
 **15. What would you do next, and what are the limits?**
 
-Residual RL (a hybrid of a rule and a learned correction; status: TBD: the residual-RL experiment has no result files yet; report Section 5.9 will be filled from results/i_*.csv.), longer training or a CNN on the map, a forecast-error test, and, only once the glide is learned, the multi-objective method of Hayes et al. Calibrate against sea-trial data. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km.
+Residual RL with more seeds and 2M steps, residual RL on the planner (where the gap is: route choice), longer training or a CNN on the map, a per-step glide reward, a forecast-error test, and, only once a glide that depends on the weight is really learned, the multi-objective method of Hayes et al. Calibrate against sea-trial data. My residual-RL result so far: At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ($J$ ratio 0.970, CI 0.949 to 0.991) with equal success (57.5% vs 57.0%), but it still loses clearly to the energy-aware planner ($J$ ratio 1.184, CI 1.130 to 1.245; success -31.0 points). The glide-learned test is met on its letter (glide differs 3.3 degrees between weights 0 and 4), but the rule alone already moves the glide 4.2 degrees and the learned correction shifts it only -1.0 and -0.0 degrees, so I do not claim that RL learned the glide control. Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km.
 
 Held-out double gyre (extra): RL 91.9% vs planner 98.0%; the double gyre is easier for every method.

@@ -374,26 +374,61 @@ def t_glide2():
     out.append("**What this means.** I found no bug; the glide matters little at the main weight; the learning signal for it is very noisy; and the discount mismatch is real but not sufficient. The ranked ideas in the write-up put a hybrid first: **residual RL on the current-compensated rule** [@JOH], where the rule supplies a sensible state-dependent glide and the policy only learns a correction, followed by a discount-consistent reward and judging the glide at weights 0 and 4. A per-step glide cost would be a labelled ablation only. I tested none of these except the discount in this section; the first is Section 5.9.")
     return "\n\n".join(out)
 
+class I:
+    """Residual-RL follow-up results (fresh maps 700000-700199)."""
+    def __init__(self):
+        self.s, self.p, self.g, self.c = csv("i_summary.csv"), csv("i_paired.csv"), csv("i_glide.csv"), csv("i_criteria.csv")
+    def row(self, ratio, m):
+        if self.s is None: return None
+        r = self.s[(self.s.ratio == ratio) & (self.s.method == m)]; return r.iloc[0] if len(r) else None
+    def pair(self, ratio, m, ref):
+        if self.p is None: return None
+        r = self.p[(self.p.ratio == ratio) & (self.p.method == m) & (self.p.ref == ref)]; return r.iloc[0] if len(r) else None
+    def crit(self, fam):
+        if self.c is None: return None
+        r = self.c[self.c.family == fam]; return r.iloc[0] if len(r) else None
+iq = I()
+ILAB = {"compensated": "Compensated rule", "planner_energy": "Planner, energy-aware", "residual_rl_hybrid": "**Residual hybrid** (rule + learned correction)",
+        "plain_rl_consfix": "Plain RL with the consistency fix", "e_best_plain_rl": "Best plain RL from Section 5.7 (5 seeds, 2M steps)"}
+
+def i_main_table():
+    tab = [["Weight $w_e/w_t$", "Method", "Success", "Mean glide [deg]", "$J$ ratio vs compensated [95% CI]", "$J$ ratio vs planner [95% CI]"]]
+    for ratio in (0.0, 1.0, 4.0):
+        for m in ("compensated", "planner_energy", "residual_rl_hybrid", "plain_rl_consfix", "e_best_plain_rl"):
+            r = iq.row(ratio, m)
+            if r is None: continue
+            pc, pp = iq.pair(ratio, m, "compensated"), iq.pair(ratio, m, "planner_energy")
+            jc = "1" if m == "compensated" else (f"{f(pc.J_ratio_mean,3)} {ci(pc.J_ratio_ci_lo, pc.J_ratio_ci_hi, 3)}" if pc is not None else "-")
+            jp = "1" if m == "planner_energy" else (f"{f(pp.J_ratio_mean,3)} {ci(pp.J_ratio_ci_lo, pp.J_ratio_ci_hi, 3)}" if pp is not None else "-")
+            tab.append([f(ratio, 0), ILAB[m], pct(r.success_mean), f(r.glide_mean_deg, 1), jc, jp])
+    return md_table(tab, ["r", "l", "r", "r", "r", "r"])
+
+def i_crit_table():
+    c = iq.c
+    tab = [["Run", "Glide at $w_e=0$ [deg]", "Glide at $w_e=4$ [deg]", "Difference [deg]", "Compensated rule alone [deg]", "Learned shift at $w_e=0$ / 4 [deg]", "Glide-learned test", "Beats planner at 0 / 1 / 4"]]
+    for r in c.itertuples():
+        bp = " / ".join("yes" if getattr(r, k) is True or str(getattr(r, k)) == "True" else "no" for k in ("beats_planner_r0", "beats_planner_r1", "beats_planner_r4"))
+        tab.append([ILAB.get(str(r.family), str(r.family)), f(r.glide_r0_deg, 1), f(r.glide_r4_deg, 1), f(r.glide_diff_deg, 2), f(r.compensated_glide_diff_deg, 1),
+                    f"{f(r.residual_glide_shift_r0_deg, 1)} / {f(r.residual_glide_shift_r4_deg, 1)}", str(r.glide_learned), bp])
+    return md_table(tab, ["l", "r", "r", "r", "r", "r", "l", "l"])
+
 def t_resid():
-    files = sorted(RES.glob("i_*.csv"))
-    head = ("Residual RL [@JOH] is a **hybrid** controller: a rule (here the current-compensated rule) proposes the action and a learned policy adds a bounded correction. "
-            "It was the first idea in the ranking of Section 5.8. This section is generated from `results/i_*.csv` and from `docs/WHAT_EACH_PAPER_DID.md`.")
-    if not files:
-        return head + "\n\n**TBD.** The residual-RL result files (`results/i_*.csv`) were not available when this document was generated. Rerun `python deliverables/build_all.py` after they are added; the tables and the outcome are read from those files, nothing is estimated here."
-    out = [head]
-    for fpath in files:
-        d = pd.read_csv(fpath)
-        if not len(d):
-            continue
-        out.append(f"**`{fpath.name}`**\n\n" + generic_table(d.head(25), maxcols=9) + "\n\n" + cap(f"Residual-RL results from {fpath.name}")[1])
-    outcome = []
-    for fpath in files:
-        d = pd.read_csv(fpath)
-        for c in d.columns:
-            if re.search(r"criteri|met$|pass|verdict|learned|supported", c, re.I):
-                vals = "; ".join(f"{', '.join(str(x) for x in r[[k for k in d.columns[:1]]].values)}: {r[c]}" for _, r in d.iterrows())
-                outcome.append(f"column `{c}` in `{fpath.name}`: {vals}")
-    out.append("**Outcome read from the files (the pre-registered criteria are in `docs/EVAL_PROTOCOL.md`).** " + (" | ".join(outcome) if outcome else "no criteria column was found in the files; see the tables above and `docs/EVAL_PROTOCOL.md`."))
+    head = ("Residual RL [@JOH] is a **hybrid** controller, not RL from scratch: a hand-written rule (here the current-compensated rule) proposes the heading change and the glide, and a learned policy adds a bounded correction "
+            "(heading up to 15 degrees per step, glide up to 4 degrees), with the policy initialised so that the untrained agent *is* the rule. It was the first idea in the ranking of Section 5.8. I combined it with the discount-consistency fix "
+            "($\\gamma=0.999$ and discount-consistent potential shaping) and trained it at the three weights 0, 1 and 4. This section is generated from `results/i_*.csv` and `docs/WHAT_EACH_PAPER_DID.md`.")
+    if iq.s is None or iq.c is None:
+        return head + "\n\n**TBD.** The residual-RL result files (`results/i_*.csv`) were not available when this document was generated. Rerun `python deliverables/build_all.py` after they are added; nothing is estimated here."
+    h, pl, prl = iq.crit("residual_rl_hybrid"), iq.pair(1.0, "residual_rl_hybrid", "planner_energy"), iq.pair(1.0, "residual_rl_hybrid", "e_best_plain_rl")
+    hc = iq.pair(1.0, "residual_rl_hybrid", "compensated"); ab = iq.crit("plain_rl_consfix"); hs, cs = iq.row(1.0, "residual_rl_hybrid"), iq.row(1.0, "compensated")
+    if h is None or pl is None or hc is None or ab is None or hs is None or cs is None:
+        return head + "\n\n**TBD.** Some rows of the residual-RL files are missing; see the files directly."
+    out = [head,
+        "**Setup and caveats.** The final models were evaluated once on fresh maps 700000 to 699 (200 maps, a third fresh split), pre-registered in `docs/EVAL_PROTOCOL.md` before training. **I trained for 1M steps (not 2M) and with only one training seed per cell**, because a container restart killed the other two seeds; the consistency-fix-only run at weight 4 uses its 400k-step validation checkpoint. The residual agent is evaluated at weights 0, 1 and 4; the plain-RL ablation at weights 0 and 4 only. With one seed the confidence intervals reflect map variation only, not training variation.".replace("700000 to 699", "700000 to 700199"),
+        "**Results.**\n\n" + i_main_table() + "\n\n" + cap("Residual hybrid against the rule, the planner and plain RL on fresh maps 700000-700199 (one seed)")[1],
+        f"**At the main weight the hybrid beats the compensated rule on the weighted cost** ($J$ ratio {f(hc.J_ratio_mean,3)}, CI {f(hc.J_ratio_ci_lo,3)} to {f(hc.J_ratio_ci_hi,3)}) with equal success ({pct(hs.success_mean)} vs {pct(cs.success_mean)}). **It still loses clearly to the energy-aware planner** ($J$ ratio {f(pl.J_ratio_mean,3)}, CI {f(pl.J_ratio_ci_lo,3)} to {f(pl.J_ratio_ci_hi,3)}; success {f(pl.success_diff*100,1)} points), and its success is {f(abs(prl.success_diff)*100,1)} points lower than the best plain RL from Section 5.7 (its $J$ is not significantly different: ratio {f(prl.J_ratio_mean,3)}, CI {f(prl.J_ratio_ci_lo,3)} to {f(prl.J_ratio_ci_hi,3)}). It does not beat the planner at any weight.",
+        "**Pre-registered criteria.**\n\n" + i_crit_table() + "\n\n" + cap("Glide-learned test and planner comparison for the residual hybrid and the plain-RL ablation")[1],
+        f"The pre-registered \"glide learned\" test is **met on its letter** for the hybrid: the glide differs by {f(h.glide_diff_deg,1)} degrees between weights 0 and 4 (at least 3 needed), the objective is better than the rule's and success is not lower. **But I do not claim that RL learned the glide control.** The compensated rule alone already moves its glide by {f(h.compensated_glide_diff_deg,1)} degrees between those weights, and the learned residual shifts the glide by only {f(h.residual_glide_shift_r0_deg,1)} and {f(h.residual_glide_shift_r4_deg,1)} degrees at weights 0 and 4. The weight dependence therefore comes from the rule, not from learning. The ablation with only the consistency fix (plain RL) moved the glide by {f(ab.glide_diff_deg,2)} degrees, so it fails the test, as the proof of concept in Section 5.8 did.",
+        "**What I did not do:** more seeds, 2M steps, a residual on the planner (the planner's lead is mostly route choice), a per-step glide reward, and the multi-objective method of Hayes et al. [@HAYES], which I still did not apply because no weight-dependent glide was learned."]
     return "\n\n".join(out)
 
 def numbers_e():
@@ -514,6 +549,10 @@ def numbers():
     N["TRACKE_STATUS"] = ("is reported in Section 5.7" if csv("e_summary.csv") is not None else
                           "was still running when this document was generated; its results appear in Section 5.7 as TBD until the report is regenerated")
     N.update(numbers_e())
+    hc_, pl_, hs_, cs_ = iq.pair(1.0, "residual_rl_hybrid", "compensated"), iq.pair(1.0, "residual_rl_hybrid", "planner_energy"), iq.row(1.0, "residual_rl_hybrid"), iq.row(1.0, "compensated")
+    N["RES_J"] = f"$J$ ratio {f(hc_.J_ratio_mean,3)}, CI {f(hc_.J_ratio_ci_lo,3)} to {f(hc_.J_ratio_ci_hi,3)}" if hc_ is not None else TBD
+    N["RES_S"] = f"{pct(hs_.success_mean)} vs {pct(cs_.success_mean)}" if hs_ is not None and cs_ is not None else TBD
+    N["RES_PL"] = f"$J$ ratio {f(pl_.J_ratio_mean,3)}, CI {f(pl_.J_ratio_ci_lo,3)} to {f(pl_.J_ratio_ci_hi,3)}; success {f(pl_.success_diff*100,1)} points" if pl_ is not None else TBD
     for k, m in (("E_PL_S", "planner_energy"), ("E_ST_S", "straight"), ("E_CO_S", "compensated")):
         N[k] = pct(e.row(m).success_mean) if e.row(m) is not None else TBD
     return N

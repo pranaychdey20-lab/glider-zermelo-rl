@@ -48,20 +48,20 @@ Held-out double gyre (a field type the model never saw in training):
 ```
 python -m glider_rl.animate --config results/models/e_best_tune_std_config.yaml --map 100000 --kind double_gyre --methods straight planner_energy rl --rl-run results/models/e_best_tune_std_s1.zip --out results/figures/my_gyre_demo
 ```
-Pre-made versions need no command at all: `results/figures/e_demo_val10006.mp4` (buoyancy model, the command above), and the earlier legacy-model clips `demo_3way_val10006.mp4`, `demo_heldout_gyre_test100000.mp4`, `demo_rl_failure_val10000.mp4` (a map where RL fails).
+Pre-made versions need no command at all: `results/figures/e_demo_val10006.mp4` (buoyancy model, the command above), `results/figures/i_demo_val10006.mp4` (residual hybrid), and the earlier legacy-model clips `demo_3way_val10006.mp4`, `demo_heldout_gyre_test100000.mp4`, `demo_rl_failure_val10000.mp4` (a map where RL fails).
 
 ## 5. Switching the energy model (legacy / buoyancy)
 The default is `energy_model: legacy` (constant speed, energy = hotel load x time + turning). The buoyancy-pump model is selected by a config file; `configs/buoyancy.yaml` is the plain one and `results/models/e_best_tune_std_config.yaml` is the one the tuned model was trained with (use that one whenever you load a model). The legacy model is replayed with the small committed model, without `--config`:
 ```
 python -m glider_rl.animate --map 10006 --methods straight planner_time rl --rl-run results/models/main_s0.zip --out results/figures/my_legacy_demo
 ```
-and the buoyancy model without RL (no model needed):
+and the residual-RL hybrid (buoyancy model; the rule plus a learned correction) with its own config:
 ```
-python -m glider_rl.animate --config configs/buoyancy.yaml --map 10006 --methods straight planner_time planner_energy --out results/figures/my_buoyancy_demo
+python -m glider_rl.animate --config results/models/i_res_r1_s0_config.yaml --map 10006 --methods compensated planner_energy rl --rl-run results/models/i_res_r1_s0.zip --out results/figures/my_hybrid_demo
 ```
 In the buoyancy model the glider also chooses its glide angle (18.9 to 27.2 degrees); the planners and the tuned RL agent do, and the straight line flies the nominal glide. Important:
-- A model only works with the energy model and observation it was trained with: `main_s0.zip` with no `--config` (legacy), `e_best_tune_std_s*.zip` with `e_best_tune_std_config.yaml` (buoyancy). A mismatch raises a shape error.
-- The animation script has no style for the `compensated` baseline; use `straight`, `planner_time`, `planner_energy` (and `rl`).
+- A model only works with the energy model and observation it was trained with: `main_s0.zip` with no `--config` (legacy), `e_best_tune_std_s*.zip` with `e_best_tune_std_config.yaml` (buoyancy), `i_res_r1_s0.zip` with `i_res_r1_s0_config.yaml` (hybrid). A mismatch raises a shape error.
+- Always include `rl` in `--methods`: in my test, planner-only animations (no `rl`) currently fail with `AttributeError: 'NoneType' object has no attribute 'kind'`. The `compensated` baseline works when `rl` is included (as in the hybrid command above) and failed in older versions without it.
 - Any single number can be overridden in training and evaluation commands with `--set a.b=value`; see `configs/default.yaml` for all parameters.
 
 ## 6. How to read the output figures (in `results/figures/`)
@@ -89,7 +89,7 @@ Numbers behind every figure: `results/b_summary.csv` (buoyancy), `results/summar
 ## 8. Troubleshooting
 - `ModuleNotFoundError: glider_rl`: run `pip install -e . --no-deps` from the repository root, with the virtual environment active.
 - `ModuleNotFoundError` for another package: `pip install -r requirements.txt` again.
-- `KeyError: 'compensated'` from `animate`: that baseline has no animation style; drop it from `--methods`.
+- `AttributeError: 'NoneType' object has no attribute 'kind'` from `animate`: add an `rl` run to `--methods` (section 5).
 - RL model does not load or shape mismatch: the model and the config do not belong together (section 5): `main_s0.zip` needs no `--config`; `e_best_tune_std_s*.zip` needs `--config results/models/e_best_tune_std_config.yaml`.
 - The MP4 does not play: open the `.gif` instead (any browser plays it); the MP4 needs a normal video player.
 - Slow or hung training/evaluation: you probably ran `--evaluate` or `--full`; stop with Ctrl+C and run plain `python run_all.py`.

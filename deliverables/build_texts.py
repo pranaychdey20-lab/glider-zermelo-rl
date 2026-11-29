@@ -4,8 +4,10 @@ import build_report as BR
 b = B(); N = BR.numbers(); pct = BR.pct
 GD = BR.gtext("docs/GLIDE_IDEAS.md") is not None
 ires = sorted(RES.glob("i_*.csv"))
-RESID = ("The first residual-RL result files (results/i_*.csv) are present; read report Section 5.9 for the outcome, which the generator reads from the files." if ires
-         else "TBD: the residual-RL experiment has no result files yet; report Section 5.9 will be filled from results/i_*.csv.")
+hh = BR.iq.crit("residual_rl_hybrid")
+RESID = (f"At the main weight my residual hybrid (rule plus learned correction; one seed, 1M steps, fresh maps 700000 to 700199) beats the compensated rule on the weighted cost ({N['RES_J']}) with equal success ({N['RES_S']}), but it still loses clearly to the energy-aware planner ({N['RES_PL']}). "
+         f"The glide-learned test is met on its letter (glide differs {f(hh.glide_diff_deg,1)} degrees between weights 0 and 4), but the rule alone already moves the glide {f(hh.compensated_glide_diff_deg,1)} degrees and the learned correction shifts it only {f(hh.residual_glide_shift_r0_deg,1)} and {f(hh.residual_glide_shift_r4_deg,1)} degrees, so I do not claim that RL learned the glide control. "
+         "Not done: more seeds (a restart killed two), 2M steps, a residual on the planner, a per-step glide reward, Hayes.") if hh is not None else "TBD: the residual-RL result files (results/i_*.csv) are not available."
 pj = lambda ref: b.pair("b_main", "rl", ref)
 J = lambda ref: (f"{f(pj(ref).J_ratio_mean,2)} (CI {f(pj(ref).J_ratio_ci_lo,2)} to {f(pj(ref).J_ratio_ci_hi,2)})" if pj(ref) is not None else TBD)
 gy = b.row("b_gyre", "rl"); gp = b.row("b_gyre", "planner_energy")
@@ -21,7 +23,7 @@ An underwater glider moves at about a quarter of a metre per second, and ocean c
 
 On the final fresh maps the planner, with the same information as the learner, reached {N['E_PL_S']} success. My tuned RL reached {N['E_BEST']}, better than the straight line at {N['E_ST_S']}, but it uses more energy and is level with the straight line on the weighted objective. It never learned to control the glide angle; a closer look shows the glide is worth little at the main weight and the planner's lead is mostly route choice. I therefore did not apply a multi-objective method.
 
-This is an honest negative result in a 2-D simulation with synthetic currents and a partly assumed energy model, with no real-glider validation. Next I am testing residual RL, a hybrid of a rule and a learned correction.
+This is an honest negative result in a 2-D simulation with synthetic currents and a partly assumed energy model, with no real-glider validation. As a follow-up I tried residual RL, a hybrid of a rule and a learned correction: it beats the rule slightly on the weighted cost at the main weight, but still loses clearly to the planner, and the glide dependence on the energy weight comes from the rule, not from learning.
 """
 (DEL / "talk_60s.md").write_text(talk)
 
@@ -38,9 +40,9 @@ QA = [
 ("Is more training the answer?", "Not by itself: with my first model a 6M-step run did worse than 2M steps because PPO became unstable; learning-rate decay and a KL limit helped modestly. Longer training in the buoyancy model was not tried."),
 ("How do you know the results are not luck?", "Test maps were pre-registered and used once; methods run on identical (paired) maps; 95% bootstrap confidence intervals over maps; RL has 5 training seeds at the main weight (3 elsewhere). Decisions follow a pre-registered rule."),
 ("What did you take from Gunnarson and Mecanna?", f"From Gunnarson: the reward form with progress shaping, the observation study (flow-blind {N['E_A']}, plus local current {N['E_B']}, full {N['E_C']}; same direction as the paper, much smaller effect) and the expectation that RL stays behind a planner that knows the flow. From Mecanna: the PPO recipe (observation normalisation, learning-rate decay, target KL 0.02, best checkpoint on validation maps), six tuning configurations (none moved the glide) and a strong local-information baseline."),
-("Which papers did you read in full, and which did you implement?", "Read in full: Leonard and Graver, Gunnarson et al., Mecanna et al., Braghin et al.; Yang et al. only in the parts used. Every other paper only through its abstract or record page. Implemented: Leonard and Graver (glide physics), Gunnarson (observation study), Mecanna (PPO recipe) and, as the follow-up, Johannink (residual RL), with Yang supporting the energy model. I did not apply Hayes (my criterion failed) and did not implement Zhang (I only found the paper and its code)."),
+("Which papers did you read in full, and which did you implement?", "Read in full: Leonard and Graver, Gunnarson et al., Mecanna et al., Braghin et al.; Yang et al. only in the parts used. Every other paper only through its abstract or record page. Implemented: Leonard and Graver (glide physics), Gunnarson (observation study), Mecanna (PPO recipe) and, as the follow-up, Johannink (residual RL, as a hybrid of a rule and a learned correction), with Yang supporting the energy model. I did not apply Hayes (my criterion failed) and did not implement Zhang (I only found the paper and its code)."),
 ("What is novel?", "Not the idea of RL for gliders (several papers exist). What I can claim is an open, CPU-reproducible benchmark combining glider-scale energy, classical planner baselines on paired maps and confidence intervals, with an honest negative result. I did not find a repository that does exactly that, but my search was limited."),
-("What would you do next, and what are the limits?", f"Residual RL (a hybrid of a rule and a learned correction; status: {RESID}), longer training or a CNN on the map, a forecast-error test, and, only once the glide is learned, the multi-objective method of Hayes et al. Calibrate against sea-trial data. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km."),
+("What would you do next, and what are the limits?", f"Residual RL with more seeds and 2M steps, residual RL on the planner (where the gap is: route choice), longer training or a CNN on the map, a per-step glide reward, a forecast-error test, and, only once a glide that depends on the weight is really learned, the multi-objective method of Hayes et al. Calibrate against sea-trial data. My residual-RL result so far: {RESID} Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km."),
 ]
 md = "# Q&A preparation: 15 likely questions\n\nAnswers are short, written in my own voice, and grounded in the results files; numbers are generated.\n\n"
 for i, (q, a) in enumerate(QA, 1):
@@ -69,7 +71,7 @@ Plain-language guide to my project for someone who has not followed the work. Nu
 7. RL beats the straight line on success but, on the energy-weighted objective, it is level with the straight line and the local rule.
 8. RL never learned to use the glide angle; I tested six tuning ideas and two diagnostics, then looked closer at why.
 9. The closer look: {GLIDE_NUANCE}
-10. As a follow-up I am testing residual RL (a hybrid of a rule plus a learned correction). Status: {RESID}
+10. As a follow-up I tried residual RL (a hybrid of a rule plus a learned correction): {RESID}
 
 ## 2. The papers: what each did and how I used it
 | Paper | What it did, in plain words | How I used it |
@@ -77,7 +79,7 @@ Plain-language guide to my project for someone who has not followed the work. Nu
 | Leonard & Graver 2001 | Worked out how fast a glider moves forward for a given glide angle (a lift/drag "polar") | The speed-versus-glide-angle curve in my energy model; I reproduced their Table II within 1.6% as a code check |
 | Gunnarson et al. 2021 | Trained RL swimmers to cross a vortex wake; the agent that senses the local flow does far better than a flow-blind one (39% vs 99.9%) | My observation study: flow-blind, plus local current, full observation. Same direction, much smaller effect ({N['E_A']}, {N['E_B']}, {N['E_C']}) |
 | Mecanna et al. 2025 | Showed PPO matches a smart local heuristic only after careful tuning | My PPO recipe (observation normalisation, learning-rate decay, target KL 0.02, best checkpoint on validation maps), six tuning configurations and the local compensated rule as a fair baseline |
-| Johannink et al. 2019 | Residual RL: a hand-made controller plus a learned correction | My follow-up experiment (hybrid rule plus learned correction). Status: {RESID} |
+| Johannink et al. 2019 | Residual RL: a hand-made controller plus a learned correction | My follow-up experiment: a hybrid (rule plus learned correction). {RESID} |
 | Yang et al. 2022 (supporting) | Net buoyancy, pitch and energy of a glider | Cycle-energy structure, glide-angle limits and a calibration figure |
 | **Not applied:** Hayes et al. 2022 | One policy for all energy weights (multi-objective RL) | I set a test first (does the glide change by at least 3 degrees between weights 0 and 4?). It failed ({N['E_D_SPLIT']} and {N['E_D_DISC']} degrees), so I did not apply it; it is a next step |
 | **Not implemented:** Zhang et al. 2025 | PPO with a look-ahead state | I found the paper and its public code; I did not read the full text and did not implement it |
@@ -97,7 +99,7 @@ Plain-language guide to my project for someone who has not followed the work. Nu
 - `demo_*` and `e_demo_val10006` (GIF/MP4): one map, each controller's track; a track that circles an eddy is a failure.
 
 ## 5. The glide-control story
-My RL policy's glide angle stayed near the middle of the allowed range (23 degrees) at every energy weight, while the planner moved its glide by about 8 degrees. I tried six tuning ideas (clip range, entropy, initial noise, small networks, reward scale, action gain): none moved it. Then I looked closer on validation maps only: {GLIDE_NUANCE} I therefore did not apply the multi-objective method of Hayes. The next experiment is residual RL; {RESID}
+My RL policy's glide angle stayed near the middle of the allowed range (23 degrees) at every energy weight, while the planner moved its glide by about 8 degrees. I tried six tuning ideas (clip range, entropy, initial noise, small networks, reward scale, action gain): none moved it. Then I looked closer on validation maps only: {GLIDE_NUANCE} I therefore did not apply the multi-objective method of Hayes. My follow-up was residual RL: {RESID}
 
 ## 6. Honest limitations
 2-D reduced model; synthetic currents; partly assumed energy model (pump share, net buoyancy, turning cost); no real-glider validation; no mission range in km; several papers read only through their abstracts; longer training and other algorithms not tried; the results are simulation results and nothing more.

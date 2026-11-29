@@ -243,30 +243,30 @@ else:
 source(s, "Source: results/b_glide.csv, e_val_configs.csv, e_glide_criterion.csv, docs/GLIDE_IDEAS.md, results/h_*.csv. Longer training and other algorithms were not tried.")
 
 # 11b -------------------------------------------------------------- residual RL
-s = new("Follow-up: residual RL (rule + learned correction)", notes="My next experiment follows Johannink 2019: a rule, the current-compensated heading and glide, proposes the action and the policy only learns a bounded correction. It targets the noisy glide signal because the rule already supplies a sensible glide. The slide is filled from the result files; if they are missing it says TBD, and the outcome, whether my pre-registered criteria were met, is read from those files.")
+s = new("Follow-up: residual RL (rule + learned correction)", notes="My follow-up follows Johannink 2019: the compensated rule proposes the action and the policy learns only a bounded correction. At the main weight the hybrid beats the rule slightly on the weighted cost, with equal success, but it still loses clearly to the planner. The glide-learned test is met on its letter, but the rule alone already moves the glide, so I do not claim RL learned it. One seed, 1M steps, because a restart killed the other seeds.")
 tb(s, 0.6, 1.3, 12.1, 0.5, "Hybrid: the rule proposes, the policy corrects (Johannink et al. 2019).", size=18, color=TEAL, bold=True, font=HEAD)
-ifiles = sorted(RES.glob("i_*.csv"))
-if not ifiles:
-    card(s, 0.6, 2.0, 12.1, 3.0, "TBD", ["Results from results/i_*.csv are not available yet.", "The outcome (criteria met or not) is read from those files when the deck is regenerated."], fill=RGBColor(0xFD, 0xEF, 0xE3), size=22)
+ii = BR.iq
+if ii.s is None or ii.c is None:
+    card(s, 0.6, 2.0, 12.1, 3.0, "TBD", ["Results from results/i_*.csv are not available yet.", "The outcome is read from those files when the deck is regenerated."], fill=RGBColor(0xFD, 0xEF, 0xE3), size=22)
 else:
-    import pandas as pd
-    d = pd.read_csv(ifiles[0]).head(7)
-    cols = list(d.columns)[:6]
-    rows = [[str(c) for c in cols]] + [[f(v, 3) if isinstance(v, float) else str(v) for v in r[cols]] for _, r in d.iterrows()]
-    cw = 12.1 / len(cols)
-    table(s, rows, 0.6, 1.9, 12.1, [cw] * len(cols), size=13, rowh=0.45)
-    outc = []
-    for fp in ifiles:
-        dd = pd.read_csv(fp)
-        for c in dd.columns:
-            if re.search(r"criteri|met$|pass|verdict|learned|supported", c, re.I):
-                outc.append(f"{fp.name} / {c}: " + ", ".join(str(x) for x in dd[c].tolist()[:6]))
-    tb(s, 0.6, 5.7, 12.1, 1.2, "Outcome (from the files): " + (" | ".join(outc) if outc else "see docs/EVAL_PROTOCOL.md for the criteria"), size=16, color=NAVY, bold=True)
-source(s, "Source: results/i_*.csv, docs/WHAT_EACH_PAPER_DID.md. Generated; nothing estimated.")
+    rows = [["Main weight", "Success", "Glide [deg]", "J vs compensated", "J vs planner"]]
+    for m, lab in (("compensated", "Compensated rule"), ("residual_rl_hybrid", "Residual hybrid"), ("planner_energy", "Planner"), ("e_best_plain_rl", "Plain RL (earlier)")):
+        r_ = ii.row(1.0, m); pc = ii.pair(1.0, m, "compensated"); pp = ii.pair(1.0, m, "planner_energy")
+        rows.append([lab, pct_(r_.success_mean) if r_ is not None else TBD, f(r_.glide_mean_deg, 1) if r_ is not None else TBD,
+                     "1" if m == "compensated" else (f"{f(pc.J_ratio_mean,3)} {ci(pc.J_ratio_ci_lo, pc.J_ratio_ci_hi, 3)}" if pc is not None else "-"),
+                     "1" if m == "planner_energy" else (f"{f(pp.J_ratio_mean,3)} {ci(pp.J_ratio_ci_lo, pp.J_ratio_ci_hi, 3)}" if pp is not None else "-")])
+    table(s, rows, 0.6, 1.9, 7.6, [2.0, 1.0, 1.1, 1.8, 1.7], size=13, rowh=0.55, hl=2)
+    h_ = ii.crit("residual_rl_hybrid")
+    card(s, 8.5, 1.9, 4.3, 4.9, "Honest reading", [
+        "Beats the rule a little at the main weight; loses clearly to the planner; no win at any weight.",
+        f"Glide differs {f(h_.glide_diff_deg,1)}° between weights 0 and 4 (test met), but the rule alone moves {f(h_.compensated_glide_diff_deg,1)}°; learned shift {f(h_.residual_glide_shift_r0_deg,1)}° / {f(h_.residual_glide_shift_r4_deg,1)}°. Not learned.",
+        "One seed, 1M steps (a restart killed the other seeds)."], size=14)
+    tb(s, 0.6, 5.2, 7.6, 1.5, "Fresh maps 700000-700199, evaluated once. Hayes 2022 still not applied.", size=16, color=NAVY, bold=True)
+source(s, "Source: results/i_summary.csv, i_paired.csv, i_criteria.csv, docs/WHAT_EACH_PAPER_DID.md.")
 
 # 12 --------------------------------------------------------------- conclusion
 s = new("Honest conclusion and limitations", notes="Tuned RL reaches 67.5 percent against 87.5 for the planner with the same information. It beats the naive heading on success, but on the energy-weighted objective it is level with straight and compensated. It never learned the glide, and a closer look shows the glide is worth little at the main weight. The simulation is 2-D with synthetic currents and a partly assumed energy model, with no real-glider validation.")
-card(s, 0.6, 1.6, 6.0, 4.9, "What I found", [f"Tuned RL {N['E_BEST']} vs planner {N['E_PL_S']}, straight {N['E_ST_S']}, compensated {N['E_CO_S']}", "Level with straight and compensated on the weighted objective", "Observation study: same direction as Gunnarson, small effect", "Glide never learned; little to gain at the main weight; planner's lead is mostly route choice", "Hayes not applied: my criterion failed"], size=17)
+card(s, 0.6, 1.6, 6.0, 4.9, "What I found", [f"Tuned RL {N['E_BEST']} vs planner {N['E_PL_S']}, straight {N['E_ST_S']}, compensated {N['E_CO_S']}", "Level with straight and compensated on the weighted objective", "Observation study: same direction as Gunnarson, small effect", "Glide never learned; little to gain at the main weight; planner's lead is mostly route choice", "Residual hybrid: a little better than the rule, still far below the planner; weight-dependent glide comes from the rule", "Hayes not applied"], size=17)
 card(s, 6.9, 1.6, 5.9, 4.9, "Limits", ["2-D reduced model", "Synthetic currents", "Energy model partly assumed", "No real-glider validation", "No mission range (no battery source read)"], fill=RGBColor(0xFD, 0xEF, 0xE3), size=17)
 
 # 13 --------------------------------------------------------------- next
@@ -310,6 +310,10 @@ tb(s, 0.6, 1.6, 12.1, 4.8, ["• Leonard & Graver Table II reproduced within 1.6
                             "• Independent Petrel-L cycle within about 4 to 9%.", "• Energy per km 10.7% below Yang Fig. 10a at nominal glide (fitted, not independent).",
                             "• Trade-off survives polar, depth and pump-share changes; vanishes at a 3.5 W hotel load.", "• This is a check against numbers in two papers, not a validation against a real glider."], size=20, space=12)
 source(s, "Source: results/buoyancy_sanity.csv, buoyancy_sensitivity.csv.")
+
+s = new("Appendix A5: residual-hybrid demo", notes="Appendix.")
+s.shapes.add_movie(str(FIG / "i_demo_val10006.mp4"), Inches(0.6), Inches(1.5), Inches(7.8), Inches(5.2), poster_frame_image=str(ASSETS / "frames" / "i_demo_val10006_poster.png"), mime_type="video/mp4")
+tb(s, 8.7, 1.5, 4.1, 5.2, ["Compensated rule, energy-aware planner and the residual hybrid on map 10006.", "File: results/figures/i_demo_val10006.mp4 (and .gif).", "Live: python -m glider_rl.animate --config results/models/i_res_r1_s0_config.yaml --map 10006 --methods compensated planner_energy rl --rl-run results/models/i_res_r1_s0.zip --out results/figures/my_demo"], size=14)
 
 out = DEL / "Presentation.pptx"
 prs.save(out)
