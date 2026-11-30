@@ -40,7 +40,7 @@ This reads the saved results in `results/` (no training, no trained model) and r
 ## 4. Live demo: three controllers on a map seed you choose
 There are two kinds of plain RL (PPO) in this project, and the demo script names them in the legend:
 - **Plain RL (PPO):** the network outputs the heading change and the glide angle itself and learns everything from scratch (committed models `results/models/e_best_tune_std_s0.zip` to `_s4.zip`).
-- **Residual RL (hybrid):** the compensated rule proposes the action and a small learned correction is added. `make_demo.py --kind residual` uses the preliminary models `results/models/i_res_r{0,1,4}_s0.zip` (1 seed, 1M steps); the final 2M-step models are `results/models/i2_res_r{0,1,4}_s0.zip` (use them with `python -m glider_rl.animate`, see the README).
+- **Residual RL (hybrid):** the compensated rule proposes the action and a small learned correction is added. `make_demo.py --kind residual` uses the final 2M-step models `results/models/i2_res_r{0,1,4}_s0.zip` (seeds 0 to 4 exist at weight 1). The earlier preliminary models, one seed and 1M steps, are `results/models/i_res_r{0,1,4}_s0.zip`; the script uses them only if the final ones are missing.
 
 Commands (each takes about 15 to 40 seconds and writes a GIF and an MP4 that you double-click to play; they are run from the repository root, with the virtual environment active):
 ```
@@ -56,7 +56,7 @@ Pre-made versions need no command at all: `deliverables/assets/demos/demo_plain_
 The default is `energy_model: legacy` (constant speed, energy = hotel load x time + turning). The buoyancy-pump model is selected by a config file; each trained model has its own config next to it in `results/models/`. `make_demo.py` picks the right config for you:
 - `--kind legacy`: small Plain RL (PPO) model `main_s0.zip`, legacy energy model, no config.
 - `--kind plain`: `e_best_tune_std_s*.zip` with `e_best_tune_std_config.yaml` (buoyancy).
-- `--kind residual`: `i_res_r*_s0.zip` with `i_res_r*_s0_config.yaml` (buoyancy, hybrid).
+- `--kind residual`: `i2_res_r*_s*.zip` with the matching `_config.yaml` (final models; buoyancy, hybrid), falling back to the preliminary `i_res_r*_s0.zip`.
 
 In the buoyancy model the glider also chooses its glide angle (18.9 to 27.2 degrees); the planners and the plain RL (PPO) agents do, and the straight line flies the nominal glide. Plain RL (PPO) has a glide action and is trained on it but ignores it (its glide stays near 23 degrees). A model only works with the energy model and observation it was trained with, so use the script rather than mixing files by hand. Any single number can be overridden in training and evaluation commands with `--set a.b=value`; see `configs/default.yaml` for all parameters. The low-level tool `python -m glider_rl.animate` still exists (it needs at least one `rl` run in `--methods`; its legend says "Plain RL (PPO)").
 

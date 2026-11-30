@@ -70,3 +70,8 @@ Method: rendered the .pptx and the report PDF with LibreOffice, converted to ima
 - Fixed: table header rows repeat and rows no longer split across pages; each table's header stays with its first data row and with its caption and lead-in line (no more orphaned "Results." heading or caption at a page bottom); eight points of space after every table; the tuning table header "Configuration" renamed "Config" so it no longer breaks mid-word.
 - Tried keeping whole tables on one page, but that left nearly empty pages (57 pages), so I kept only the header-plus-first-row rule.
 - Viewed all 53 pages as contact sheets at reading size for page breaks, tables and equations; remaining known roughness: long tables (per-run notes, sensitivity) still break across pages with repeated headers, which is intended.
+
+## Fixes after the repository review
+- Report Section 1 now says four implemented papers (Leonard and Graver, Gunnarson, Mecanna, Johannink); the implemented-papers table is titled accordingly. Yang and Rudnick and Cole are described as supporting sources, and Hayes, Zhang and Braghin sit in a separate "supporting sources or looked at but not applied" table. The slides, QA_prep and STUDY_GUIDE already said four.
+- HOWTOUSE.md (root is the single source; build_all copies it into deliverables/, so the two are identical): "Plain Plain" fixed, 72 passed, the walkthrough opens e_fresh2.png (87.5% / 67.5%), and the residual demo text names the final i2_res models with i_res as the preliminary fallback. Checked that make_demo.py --kind residual --weight 4 runs.
+- Report is now 54 pages (the extra table).

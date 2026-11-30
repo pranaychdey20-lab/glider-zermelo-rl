@@ -326,6 +326,15 @@ def t_impl():
         tab.append([r[0] + (f" [@{k}]" if k else ""), sanitize(r[1]), fixcap(sanitize(r[2])), fixcap(sanitize(r[5]))])
     return md_table(tab, ["l", "l", "l", "l"])
 
+def t_notapplied():
+    tab = [["Paper", "How I used it", "Why it is not in the implemented table"],
+           ["Yang et al. 2022 [@YANG]", "Supporting source for the energy model: pitch limits, hotel load range, the calibration curve (parts read)", "I used numbers from it, not its method"],
+           ["Rudnick and Cole 2011 [@RC]", "Reference dive for the calibration (abstract only)", "Only a number from the abstract was used"],
+           ["Hayes et al. 2022 [@HAYES]", "Considered: one policy conditioned on the energy weight", "Not applied: my own test showed that the policy ignores the glide control"],
+           ["Zhang et al. 2025 [@ZHANG]", "Related work: PPO with a look-ahead state", "I found the paper and its public code; I did not read the full text and did not implement it"],
+           ["Braghin et al. 2026 [@BRA]", "Related work: TD3 navigation in a double gyre", "Read, but not applied to my study"]]
+    return md_table(tab, ["l", "l", "l"])
+
 def t_tracke():
     if e.s is None:
         return ("**TBD.** The result files (`results/e_summary.csv`, `e_paired.csv`, `e_val_configs.csv`, `e_glide.csv`, `e_glide_criterion.csv`) were not available when this document was generated; "
@@ -798,12 +807,12 @@ def assemble() -> str:
     global NUMS
     NUMS = N
     tables = {"T_PAPERS": t_papers, "T_PARAMS": t_params, "T_RECIPE": t_recipe, "T_MAIN": t_main, "T_VERDICTS": t_verdicts,
-              "T_GYRE": t_gyre, "T_OBS": t_obs, "T_PERSEED": t_perseed, "T_SENS": t_sens, "T_EXPERIMENTS": t_experiments, "T_ENVPARAMS": t_envparams, "T_PPOPARAMS": t_ppoparams, "T_IMPL": t_impl, "T_GLIDEB": t_glide2, "T_RESID": t_resid, "T_RESIDB": t_resid2, "T_RLKINDS": t_rlkinds, "T_TRADE": t_trade, "T_GLIDE": t_glide, "T_LEGACY": t_legacy, "T_SANITY": t_sanity, "T_TRACKE": t_tracke}
+              "T_GYRE": t_gyre, "T_OBS": t_obs, "T_PERSEED": t_perseed, "T_SENS": t_sens, "T_EXPERIMENTS": t_experiments, "T_ENVPARAMS": t_envparams, "T_PPOPARAMS": t_ppoparams, "T_IMPL": t_impl, "T_NOTAPPLIED": t_notapplied, "T_GLIDEB": t_glide2, "T_RESID": t_resid, "T_RESIDB": t_resid2, "T_RLKINDS": t_rlkinds, "T_TRADE": t_trade, "T_GLIDE": t_glide, "T_LEGACY": t_legacy, "T_SANITY": t_sanity, "T_TRACKE": t_tracke}
     caps = {"T_PAPERS": "What each paper contributed to this project", "T_PARAMS": "Parameters of the buoyancy-pump energy model: sourced versus assumed",
             "T_RECIPE": "Training recipe: lessons from Mecanna et al. and Gunnarson et al. and what was used", "T_MAIN": "Headline results, buoyancy model, fresh test split (main weight)",
             "T_VERDICTS": "Pre-registered comparisons of plain RL (PPO) with each baseline (paired maps)", "T_GYRE": "Held-out double gyre (descriptive)",
             "T_TRADE": "Time-energy sweep: success, time, energy and mean glide by energy weight", "T_GLIDE": "Glide angle used by each method",
-            "T_LEGACY": "Results with my first (legacy) energy model", "T_OBS": "Observation vector: 62 entries for my first model, 305 for the buoyancy model", "T_PERSEED": "Success of every training run on its fresh split", "T_SENS": "Sensitivity of the glide-angle trade-off to the assumed parameters", "T_EXPERIMENTS": "Every experiment with its configuration", "T_ENVPARAMS": "Environment and reward parameters", "T_PPOPARAMS": "PPO settings", "T_RLKINDS": "The two kinds of RL used in this work", "T_IMPL": "The papers I implemented: what they do, what I did, what did not work or was not done", "T_SANITY": "Sanity checks of the buoyancy model against numbers in two papers"}
+            "T_LEGACY": "Results with my first (legacy) energy model", "T_OBS": "Observation vector: 62 entries for my first model, 305 for the buoyancy model", "T_PERSEED": "Success of every training run on its fresh split", "T_SENS": "Sensitivity of the glide-angle trade-off to the assumed parameters", "T_EXPERIMENTS": "Every experiment with its configuration", "T_ENVPARAMS": "Environment and reward parameters", "T_PPOPARAMS": "PPO settings", "T_RLKINDS": "The two kinds of RL used in this work", "T_IMPL": "The four papers I implemented: what they do, what I did, what did not work or was not done", "T_NOTAPPLIED": "Papers used as supporting sources or looked at but not applied", "T_SANITY": "Sanity checks of the buoyancy model against numbers in two papers"}
     tab_no = {}
     TABC[0] = 0
     def sub_table(m):
