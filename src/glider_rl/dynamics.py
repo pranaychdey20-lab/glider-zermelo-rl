@@ -10,7 +10,7 @@ Two energy models, selected by ``cfg['energy_model']``:
 gamma sets the horizontal through-water speed v_h(gamma) and the power P(gamma);
 e_step = (P(gamma) + e_turn * |dh| / pi) * dt.
 
-``legacy`` (default; all Track A results). ENERGY MODEL (ASSUMPTION, not a physical glider model):
+``legacy`` (default; all Stage 1 build results). ENERGY MODEL (ASSUMPTION, not a physical glider model):
     e_step = (e_hotel + e_turn * |dh| / pi) * dt      [J]
 with e_hotel, e_turn in W and dh the heading change applied at the start of the step.
 Real glider energy is dominated by the buoyancy pump and the hotel load; heading

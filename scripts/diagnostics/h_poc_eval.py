@@ -1,4 +1,4 @@
-"""Track H PoC evaluation on validation maps 10000-10099: mean glide, success, return, J per run (val_model.zip)."""
+"""glide diagnosis PoC evaluation on validation maps 10000-10099: mean glide, success, return, J per run (val_model.zip)."""
 import csv, sys
 from pathlib import Path
 import numpy as np

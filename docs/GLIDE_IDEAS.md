@@ -1,4 +1,4 @@
-# Why PPO ignores the glide control, and what to try next (Track H, 2026-11-29)
+# Why PPO ignores the glide control, and what to try next (glide diagnosis, 2026-11-29)
 
 **Plain-language summary (for the student)**
 1. No bug: the glide action reaches the physics correctly (linear map, no tanh, no stuck clipping), and the policy keeps exploring the glide (its noise never collapses).
@@ -87,7 +87,7 @@ On real maps (100 validation maps), with heading fixed by the rule and the glide
 
 ### 1.5 Exploration is not the bottleneck (evidence: `results/h_policy_std.csv`, `results/h_train_std.csv`)
 - The glide-dimension std stays at or above the heading-dimension std in every saved model. Final std on the glide dimension: 0.15-1.08 action units, which is 0.6-4.5 deg. In the reference runs, the mean std over both dimensions decays 1.0 → 0.81 (200k) → 0.47 (1M) → 0.34 (2M).
-- The policy explores the glide. It just gets no usable gradient. Entropy bonuses or a larger glide std would add noise, not signal (the `ent` and `std` configs in Track E agree).
+- The policy explores the glide. It just gets no usable gradient. Entropy bonuses or a larger glide std would add noise, not signal (the `ent` and `std` configs in observation study agree).
 
 ### 1.6 Observation (evidence: code reading)
 - The local rule's glide choice needs: the local current (along/across the goal direction, divided by V), the direction to the goal, and the glide model. The first two are in every observation variant except `goal`. Remaining distance, elapsed time, energy used and last glide are also observed.
@@ -145,5 +145,5 @@ Runs: `split` mode (RL sets only the glide; heading = compensated rule), seed 0,
 - No test seeds touched (100000-, 200000-, 400000-, 500000-, 600000- ranges): everything is on validation maps 10000-10099 or analytic.
 - Ideas #1, #2 and #4-#7 were not implemented. Only #3 (gamma alone, without the shaping fix) was tested, with 1 seed at 1M steps.
 - The SNR estimate uses split mode, at the 23-deg starting point only, with a Monte-Carlo baseline rather than PPO's learned critic (GAE with lambda = 0.95 would lower the variance somewhat).
-- No re-evaluation of the Track D/E models. No changes to src/ (all new code is in `scripts/diagnostics/h_*.py`).
+- No re-evaluation of the Energy-model redesign and observation study models. No changes to src/ (all new code is in `scripts/diagnostics/h_*.py`).
 - Files: `results/h_action_map.csv`, `h_stillwater.csv`, `h_discount.csv`, `h_policy_std.csv`, `h_train_std.csv`, `h_fixed_glide_episodes.csv`, `h_fixed_glide_summary.csv`, `h_glide_snr.csv`, `h_poc_val.csv`. Training runs `results/runs/h_poc_split_*` (model zips git-ignored).

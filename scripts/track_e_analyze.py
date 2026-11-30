@@ -1,4 +1,4 @@
-"""Track E evaluation and tables (pre-registered in docs/EVAL_PROTOCOL.md, Track E entry).
+"""observation study evaluation and tables (pre-registered in docs/EVAL_PROTOCOL.md, observation study entry).
 
     python scripts/track_e_analyze.py val          # validation evaluation of finished runs (maps 10000-10099)
     python scripts/track_e_analyze.py tune         # results/e_val_configs.csv + selection (results/e_best.txt)
@@ -124,7 +124,7 @@ def cmd_tune() -> None:
 
 
 def cmd_criterion() -> None:
-    """Pre-registered 'glide learned' criterion (EVAL_PROTOCOL.md Track E addendum), validation only.
+    """Pre-registered 'glide learned' criterion (EVAL_PROTOCOL.md observation study addendum), validation only.
     -> results/e_glide_criterion.csv"""
     b = load(EVAL / "e_val_baselines.csv")
     rows = []
@@ -159,7 +159,7 @@ def cmd_fresh(parallel: int) -> None:
             o = EVAL / f"e_fresh_{r}.csv"
             if not o.exists():
                 jobs.append(ev("fresh2", o, "--runs", r, "--rl-label", label, "--condition", "e_fresh"))
-    for label in ("diag_split", "diag_discrete"):   # descriptive (Track E addendum), main weight, 3 seeds
+    for label in ("diag_split", "diag_discrete"):   # descriptive (observation study addendum), main weight, 3 seeds
         for r in runs_of(CONFIGS[label], range(3)):
             o = EVAL / f"e_fresh_{r}.csv"
             if not o.exists():
@@ -204,7 +204,7 @@ def cmd_report() -> None:
 
 
 def obs_verdict(r: dict) -> str:
-    """Observation-study rule (EVAL_PROTOCOL.md Track E, step 3): 'method better' if the success-difference
+    """Observation-study rule (EVAL_PROTOCOL.md observation study, step 3): 'method better' if the success-difference
     CI is entirely above 0, or the J-ratio CI is entirely below 1 with the success CI not entirely below 0."""
     if r["success_diff_ci_lo"] > 0 or (r["J_ratio_ci_hi"] < 1 and r["success_diff_ci_hi"] >= 0):
         return "method better"
@@ -235,7 +235,7 @@ def figure(df: pd.DataFrame) -> None:
         a.set_title(t)
     ax[1].axhline(23.0, ls="--", color="r", lw=0.8)
     ax[1].text(0, 23.1, "action midpoint", color="r", fontsize=8)
-    fig.suptitle("Track E, buoyancy model, fresh maps 500000-500199 (simulation only)")
+    fig.suptitle("observation study, buoyancy model, fresh maps 500000-500199 (simulation only)")
     fig.tight_layout()
     fig.savefig(RES / "figures" / "e_fresh2.png", dpi=120)
 

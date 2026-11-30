@@ -1,4 +1,4 @@
-"""Track H: still-water DISCOUNTED shaped return (what PPO optimises, gamma=0.99) vs glide angle.
+"""glide diagnosis: still-water DISCOUNTED shaped return (what PPO optimises, gamma=0.99) vs glide angle.
 Straight trip of length d0 at constant glide; per-step reward exactly as env.py; goal bonus at arrival."""
 import csv
 import numpy as np

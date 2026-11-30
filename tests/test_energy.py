@@ -1,4 +1,4 @@
-"""Track D tests: buoyancy-pump energy model, glide action, fairness plumbing, legacy parity."""
+"""energy-model redesign tests: buoyancy-pump energy model, glide action, fairness plumbing, legacy parity."""
 import numpy as np
 import pytest
 from gymnasium.utils.env_checker import check_env
@@ -149,7 +149,7 @@ def test_coarse_snapshot_matches_field_on_grid():
 
 # ------------------------------------------------------------ legacy parity
 def test_legacy_numbers_unchanged():
-    """Values recorded from the Track A code before the buoyancy model was added."""
+    """Values recorded from the Stage 1 build code before the buoyancy model was added."""
     env = GliderEnv(LEGACY)
     ref = {("straight", 10010): (81000.0, 41937.610946799396, 31422.61942863681),
            ("random", 10011): (142200.0, 126030.26390299201, 59575.81694138395),
@@ -165,7 +165,7 @@ def test_legacy_numbers_unchanged():
     assert env.action_space.shape == (1,)
 
 
-# ---------------------------------------------------------------- Track E options
+# ---------------------------------------------------------------- Observation study options
 def test_obs_variants_select_the_documented_entries():
     full = GliderEnv(BUOY)
     o_full, _ = full.reset(seed=1, options={"map_seed": 10003})

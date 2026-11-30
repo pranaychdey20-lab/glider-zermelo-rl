@@ -13,7 +13,7 @@ import pandas as pd  # noqa: E402
 
 # Fixed method -> colour/marker mapping (validated categorical palette; markers are the
 # secondary encoding so identity never relies on colour alone).
-# Track D additions come first so that family() matches the longest prefix.
+# Energy-model redesign additions come first so that family() matches the longest prefix.
 COLORS = {"planner_time_full": "#8a5a00", "planner_energy_full": "#4a235a", "compensated_nom": "#7fa7d6",
           "compensated": "#1f5fa8",
           "straight": "#c62828", "planner_time": "#e07b00", "planner_energy": "#8e44ad", "rl": "#2e8b3e"}
@@ -159,7 +159,7 @@ def robustness_plot(summary: pd.DataFrame, noise_levels: dict[str, float], out: 
 
 
 def b_pareto_plot(summary: pd.DataFrame, condition: str, out: Path, title: str) -> None:
-    """Track D: time vs energy per method family across energy weights (labels = w_energy/w_time).
+    """energy-model redesign: time vs energy per method family across energy weights (labels = w_energy/w_time).
 
     Means over the maps EVERY plotted method solves; RL error bars = std over training seeds.
     """

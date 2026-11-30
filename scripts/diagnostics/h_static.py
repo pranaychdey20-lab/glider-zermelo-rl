@@ -1,4 +1,4 @@
-"""Track H static diagnostics (no rollouts): action->glide map, still-water economics, policy log-std."""
+"""glide diagnosis static diagnostics (no rollouts): action->glide map, still-water economics, policy log-std."""
 import csv, glob, zipfile, io
 import numpy as np, torch
 from glider_rl.utils import load_config, RESULTS_DIR

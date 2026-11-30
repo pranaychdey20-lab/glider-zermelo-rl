@@ -3,7 +3,7 @@
     python run_all.py            # no model needed: CSVs + trajectories -> summaries, figures, GIF/MP4
     python run_all.py --evaluate # re-run all evaluations from trained models (results/runs/*/model.zip)
     python run_all.py --full     # retrain everything, re-evaluate, re-record demos, then regenerate
-    python run_all.py --evaluate-b  # Track D (buoyancy model): run its evaluations (fresh split, once)
+    python run_all.py --evaluate-b  # energy-model redesign (buoyancy model): run its evaluations (fresh split, once)
 
 Raw inputs: results/eval/*.csv (one row per episode), results/runs/*/episodes.csv
 (training logs), results/trajectories/*.npz (recorded demo trajectories).
@@ -165,7 +165,7 @@ def figures(s: pd.DataFrame, cfg: dict) -> None:
             print("wrote", p)
 
 
-# ------------------------------------------------------------------ Track D (buoyancy)
+# ------------------------------------------------------------------ Energy-model redesign (buoyancy)
 BCFG = ROOT / "configs" / "buoyancy.yaml"
 B_MAIN = [f"b_main_s{s}" for s in MAIN_SEEDS]
 B_BASE = ("straight", "compensated", "compensated_nom", "planner_time", "planner_energy")
@@ -173,13 +173,13 @@ B_PRIV = ("planner_time_full", "planner_energy_full")
 
 
 def bev(*args: str, kind: str | None = None) -> list[str]:
-    """One Track D evaluation job on the fresh test split (configs/buoyancy.yaml)."""
+    """One energy-model redesign evaluation job on the fresh test split (configs/buoyancy.yaml)."""
     k = ["--kind", kind] if kind else []
     return [sys.executable, "-m", "glider_rl.evaluate", "--config", str(BCFG), "--split", "fresh", *k, *args]
 
 
 def b_eval_jobs() -> list[list[str]]:
-    """Every Track D evaluation (pre-registered in docs/EVAL_PROTOCOL.md; run once)."""
+    """Every energy-model redesign evaluation (pre-registered in docs/EVAL_PROTOCOL.md; run once)."""
     jobs = [bev("--methods", *B_BASE, "random", "--condition", "b_main", "--out", str(EVAL / "b_main_baselines.csv")),
             bev("--runs", *B_MAIN, "--condition", "b_main", "--out", str(EVAL / "b_main_rl.csv")),
             bev("--methods", *B_PRIV, "--condition", "b_main", "--out", str(EVAL / "b_priv_baselines.csv")),
@@ -225,7 +225,7 @@ def b_paired(df: pd.DataFrame, a: str, b: str, n_boot: int, cols=("time_s", "ene
 
 
 def b_verdict(r: dict) -> str:
-    """Pre-registered decision rule (EVAL_PROTOCOL.md, Track D question 1)."""
+    """Pre-registered decision rule (EVAL_PROTOCOL.md, energy-model redesign question 1)."""
     if r["success_diff_ci_hi"] < 0 or r["J_ratio_ci_lo"] > 1:
         return "ref better"
     if r["J_ratio_ci_hi"] < 1:   # success not lower (CI reaches 0 or above) and objective lower
@@ -241,7 +241,7 @@ def b_load(*names: str, condition: str | None = None) -> pd.DataFrame:
 
 
 def b_summaries(n_boot: int) -> pd.DataFrame | None:
-    """Track D tables: results/b_summary.csv, b_paired.csv, b_tradeoff.csv, b_glide.csv."""
+    """energy-model redesign tables: results/b_summary.csv, b_paired.csv, b_tradeoff.csv, b_glide.csv."""
     if not (EVAL / "b_main_baselines.csv").exists():
         return None
     base = b_load("b_main_baselines.csv")
@@ -300,7 +300,7 @@ def b_summaries(n_boot: int) -> pd.DataFrame | None:
 
 
 def b_figures(s: pd.DataFrame) -> None:
-    """Track D figures (b_*.png)."""
+    """energy-model redesign figures (b_*.png)."""
     runs = RES / "runs"
     groups = {"buoyancy main (w_t=w_e=1)": sorted(runs.glob("b_main_s*"))}
     for r in (0, 16):
@@ -325,7 +325,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--evaluate", action="store_true", help="re-run evaluations from trained models")
     ap.add_argument("--full", action="store_true", help="retrain + re-evaluate + re-record demos")
-    ap.add_argument("--evaluate-b", action="store_true", help="Track D: run the buoyancy-model evaluations")
+    ap.add_argument("--evaluate-b", action="store_true", help="energy-model redesign: run the buoyancy-model evaluations")
     args = ap.parse_args()
     py = sys.executable
     if args.full:

@@ -1,4 +1,4 @@
-"""Track E second-stage queue: fills free CPU slots (max 4 training processes in total, counted
+"""observation study second-stage queue: fills free CPU slots (max 4 training processes in total, counted
 with pgrep, so it can run next to scripts/track_e_train.py) once that launcher has started all
 its runs. Priority: the extra seeds (3, 4) of the selected best configuration as soon as
 results/e_best.txt exists, else the glide-control diagnostics in seed-major order."""

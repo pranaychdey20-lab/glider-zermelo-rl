@@ -1,6 +1,6 @@
 # Novelty check: existing open-source RL glider/AUV navigation in ocean currents
 
-Written on 2026-11-28 (updated the same day after OpenAlex/Crossref searches across publishers). The GitHub searches and README reads were done on 2026-11-17/18 in this session and **were not repeated today**; the arXiv paper checks (items marked "read") were done today. GitHub search matches names, descriptions and topics only, so "not found" means "not found by this search".
+Written on 2026-11-28 (updated the same day after OpenAlex/Crossref searches across publishers). The GitHub searches and README reads were done on 2026-11-17/18 in that work and **were not repeated today**; the arXiv paper checks (items marked "read") were done today. GitHub search matches names, descriptions and topics only, so "not found" means "not found by this search".
 
 ## What I searched
 - GitHub repository search (API): queries such as `underwater glider reinforcement learning`, `zermelo reinforcement learning`, `navigation vortical flow reinforcement`, `double gyre reinforcement`, `auv gym environment`, `underwater gymnasium`, `microswimmer reinforcement`, `glider path planning`, `MarineGym`, `OceanPlatformControl`. README text of relevant hits read through raw.githubusercontent.com.

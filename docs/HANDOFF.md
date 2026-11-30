@@ -2,19 +2,19 @@
 
 **Papers behind the build.** Four papers are implemented: Leonard & Graver 2001 (glide physics), Gunnarson et al. 2021 (observation study, comparison with a global planner), Mecanna et al. 2025 (fair local baseline, PPO recipe) and Johannink et al. 2019 (residual RL). Yang 2022 and Rudnick & Cole 2011 only supply parameters and calibration numbers. Hayes 2022, Zhang 2025, Braghin 2026 and the rest of `literature/` are read or related only. Details: `docs/WHAT_EACH_PAPER_DID.md`.
 
-Track I2 (residual RL hybrid, final, 2026-11-29) and Track I (its 1-seed preliminary) are the newest work and come first; Track E, Track D and the Track A handoff follow unchanged below it.
+Residual RL follow-up (rerun) (residual RL hybrid, final, 2026-11-29) and residual RL follow-up (first run) (its 1-seed preliminary) are the newest work and come first; observation study, energy-model redesign and the Stage 1 build handoff follow unchanged below it.
 
-## Track I2: Residual RL (hybrid), 3-5 seeds, 2M steps (2026-11-29, last updated 14:15 UTC) - FINAL residual result
+## Residual RL follow-up (rerun): Residual RL (hybrid), 3-5 seeds, 2M steps (2026-11-29, last updated 14:15 UTC) - FINAL residual result
 **Labels.** *Plain RL* = PPO outputs heading and glide itself (has a glide action, trained on it, ignores it). *Residual RL (hybrid)* = compensated rule + learned bounded correction (Johannink 2019), not RL from scratch. Simulation only.
-- Pre-registered (EVAL_PROTOCOL.md Track I2, 12:20 UTC + amendment 12:38 UTC) before training; evaluated ONCE on fresh maps 800000-800199. All 11 runs finished (2M steps; weights 0 / 1 / 4 with seeds 0-2 / 0-4 / 0-2).
-- Per-run plain-language notes: **docs/RESIDUAL_RUNS.md** (start here). Tables: `results/i2_per_run.csv`, `i2_summary.csv` (also holds the Track I preliminary rows), `i2_criteria.csv`; figure `results/figures/i2_per_seed.png`; demo `results/figures/i2_demo_val10006.gif`; models `results/models/i2_res_r{0,1,4}_s0.zip`.
+- Pre-registered (EVAL_PROTOCOL.md residual RL follow-up (rerun), 12:20 UTC + amendment 12:38 UTC) before training; evaluated ONCE on fresh maps 800000-800199. All 11 runs finished (2M steps; weights 0 / 1 / 4 with seeds 0-2 / 0-4 / 0-2).
+- Per-run plain-language notes: **docs/RESIDUAL_RUNS.md** (start here). Tables: `results/i2_per_run.csv`, `i2_summary.csv` (also holds the residual RL follow-up (first run) preliminary rows), `i2_criteria.csv`; figure `results/figures/i2_per_seed.png`; demo `results/figures/i2_demo_val10006.gif`; models `results/models/i2_res_r{0,1,4}_s0.zip`.
 - **Result:** the hybrid is a small, consistent improvement on the rule (J 0.981 / 0.987 / 0.993; success +2-3 points), far below the planner (success -32 to -36 points; J 1.14-1.23) and 14 points below Plain RL on success at the main weight. "Glide learned": NO; "beats planner": NO.
 - Run: `python scripts/i2_train.py` (~85 min on 4 cores), `python scripts/i2_analyze.py base && python scripts/i2_analyze.py rl && python scripts/i2_analyze.py report && python scripts/i2_runs_doc.py`.
 - NOT done: residual on the planner (the gap is route choice), per-step glide reward, Plain RL retrained with the consistency fix at 5 seeds.
 
-## Track I (PRELIMINARY: 1 seed, 1M steps): residual RL on the compensated rule (Johannink 2019) + objective-consistency fix (2026-11-29, last updated 11:10 UTC)
-**Residual RL is a HYBRID (hand-written rule + learned correction), not RL from scratch.** Simulation only. Pre-registered in docs/EVAL_PROTOCOL.md (Track I entry, 10:05 UTC) before training; evaluated ONCE on fresh maps 700000-700199 (`fresh3`). Motivation and diagnosis: docs/GLIDE_IDEAS.md (Track H).
-- **Cut:** 1M steps per run (not 2M), and ONE training seed per cell (seed 0). The container restarted at ~10:20 UTC and killed seeds 1-2; `i_cons_r4_s0` is its 400k-step validation checkpoint (docs/ASSUMPTIONS.md, Track I).
+## Residual RL follow-up (first run) (PRELIMINARY: 1 seed, 1M steps): residual RL on the compensated rule (Johannink 2019) + objective-consistency fix (2026-11-29, last updated 11:10 UTC)
+**Residual RL is a HYBRID (hand-written rule + learned correction), not RL from scratch.** Simulation only. Pre-registered in docs/EVAL_PROTOCOL.md (residual RL follow-up (first run) entry, 10:05 UTC) before training; evaluated ONCE on fresh maps 700000-700199 (`fresh3`). Motivation and diagnosis: docs/GLIDE_IDEAS.md (glide diagnosis).
+- **Cut:** 1M steps per run (not 2M), and ONE training seed per cell (seed 0). The container restarted at ~10:20 UTC and killed seeds 1-2; `i_cons_r4_s0` is its 400k-step validation checkpoint (docs/ASSUMPTIONS.md, residual RL follow-up (first run)).
 - Sources: `results/i_summary.csv`, `i_paired.csv`, `i_glide.csv`, `i_criteria.csv`; raw `results/eval/i_fresh3_*.csv`; figures `results/figures/i_glide_success.png`, `i_demo_val10006.gif/.mp4`. Models: `results/models/i_res_r{0,1,4}_s0.zip` (+ `_vecnorm.npz`, `_config.yaml`).
 
 ### How to run
@@ -35,7 +35,7 @@ python -m glider_rl.animate --config results/models/i_res_r1_s0_config.yaml --ma
 | 1 | compensated | 57.0% | 24.0 | 1 | - |
 | 1 | planner_energy | 88.5% | 21.0 | - | 1 |
 | 1 | **residual hybrid** | 57.5% | 23.9 | **0.970 [0.949, 0.991]** | 1.184 [1.130, 1.245] |
-| 1 | Track E best plain RL (5 seeds, 2M) | 66.2% | 23.2 | 1.000 [0.962, 1.033] | 1.171 [1.168, 1.254] |
+| 1 | Observation study best plain RL (5 seeds, 2M) | 66.2% | 23.2 | 1.000 [0.962, 1.033] | 1.171 [1.168, 1.254] |
 | 4 | compensated | 56.5% | 23.0 | 1 | - |
 | 4 | planner_energy | 87.0% | 19.5 | - | 1 |
 | 4 | **residual hybrid** | 57.0% | 22.9 | 0.999 [0.979, 1.017] | 1.235 [1.169, 1.306] |
@@ -44,17 +44,17 @@ python -m glider_rl.animate --config results/models/i_res_r1_s0_config.yaml --ma
 ### Verdicts (pre-registered criteria, `results/i_criteria.csv`)
 - **"Glide learned" (residual hybrid): met on the letter of the test**: glide(0) - glide(4) = 3.3 deg >= 3; J ratio vs compensated 0.970 <= 0.98 with CI upper 0.991 < 1; success +0.5 points (CI -2.5 to +3.5), not lower. **Caveat that matters:** the compensated rule alone moves its glide 4.2 deg between those weights; the learned residual shifted the glide by -1.0 deg (weight 0) and -0.0 deg (weight 4). The weight-dependence of the glide is the rule's, not learned. What the residual did learn is a small heading/glide correction worth 3% J at the main weight.
 - **"Beats planner": no** at any weight (J ratio CIs 1.11-1.31, success -30 to -35 points).
-- Hybrid vs Track E plain RL (main weight): success -8.7 points (CI -13.8 to -4.3); J 1.012 (CI 0.976-1.053), not significant.
-- Ablation (consistency fix only, plain RL): glide moves 0.19 deg between weights 0 and 4: fails, as in Track H's PoC. Its success is higher than compensated (+9 / +13 points), its J is not better.
+- Hybrid vs observation study plain RL (main weight): success -8.7 points (CI -13.8 to -4.3); J 1.012 (CI 0.976-1.053), not significant.
+- Ablation (consistency fix only, plain RL): glide moves 0.19 deg between weights 0 and 4: fails, as in glide diagnosis's PoC. Its success is higher than compensated (+9 / +13 points), its J is not better.
 - Hayes 2022: still not applied (no LEARNED weight-dependent glide).
 
 ### What was NOT done
-- Seeds 1-2 (lost to the restart), 2M steps, residual on the planner (route choice is where the gap is), per-step glide reward (#2 in GLIDE_IDEAS), validation-map evaluation of the Track I runs beyond checkpoint selection.
+- Seeds 1-2 (lost to the restart), 2M steps, residual on the planner (route choice is where the gap is), per-step glide reward (#2 in GLIDE_IDEAS), validation-map evaluation of the residual RL follow-up (first run) runs beyond checkpoint selection.
 
 
-## Track E: did Gunnarson 2021 and Mecanna 2025 help? (2026-11-29, last updated 03:15 UTC)
+## Observation study: did Gunnarson 2021 and Mecanna 2025 help? (2026-11-29, last updated 03:15 UTC)
 Everything is on `energy_model: buoyancy` at the main weight (w_time = w_energy = 1), 2M PPO steps per run.
-- Pre-registered in docs/EVAL_PROTOCOL.md (Track E entry 23:10 UTC; addendum 23:35 UTC) before any training.
+- Pre-registered in docs/EVAL_PROTOCOL.md (observation study entry 23:10 UTC; addendum 23:35 UTC) before any training.
 - Configurations were selected ONLY on validation maps 10000-10099.
 - Final models were evaluated ONCE on fresh maps 500000-500199.
 - Sources: `results/e_summary.csv`, `e_paired.csv`, `e_glide.csv`, `e_val_configs.csv`, `e_glide_criterion.csv`; raw rows in `results/eval/e_*.csv`; figure `results/figures/e_fresh2.png`. One-page paper map: docs/WHAT_EACH_PAPER_DID.md.
@@ -81,7 +81,7 @@ python -m glider_rl.animate --config results/models/e_best_tune_std_config.yaml 
 | planner, time | - | 89.5% [85.0, 93.5] | 1.13 | 27.1 |
 | RL (a) flow-blind | 3 | 56.3 +/- 2.8% [49.8, 62.7] | 1.07 | 21.5 (seed std 1.9) |
 | RL (b) + local current | 3 | 60.8 +/- 4.6% [54.3, 67.0] | 1.19 | 24.5 (seed std 1.7) |
-| RL (c) full (= Track D) | 3 | 64.8 +/- 2.3% [59.0, 70.3] | 1.10 | 23.0 (seed std 0.2) |
+| RL (c) full (= energy-model redesign) | 3 | 64.8 +/- 2.3% [59.0, 70.3] | 1.10 | 23.0 (seed std 0.2) |
 | RL best tuned (`tune_std`, c + initial std 0.37) | 5 | 67.5 +/- 2.9% [61.5, 73.0] | 1.10 | 23.3 (seed std 0.4) |
 | diagnostic `split` (RL glide only, heading = compensated rule) | 3 | 50.0 +/- 0.0% [43.3, 56.8] | 1.14 | 23.1 (seed std 0.5) |
 | diagnostic `discrete` (13 x 5 levels) | 3 | 65.5 +/- 2.6% [59.2, 71.5] | 1.10 | 23.0 (seed std 0.2) |
@@ -106,7 +106,7 @@ python -m glider_rl.animate --config results/models/e_best_tune_std_config.yaml 
   - Validation return: reference 2.886 +/- 0.255; std 3.063, shape10 2.927, clip01 2.773, mecanna 2.744, ent 2.716, gain3 2.591.
   - Mean glide 22.8-23.3 deg in every config (action midpoint 23.0; planner_energy 20.7 on validation).
   - The best config also has the smallest glide variation within an episode (0.6 deg vs 1.6 for the reference): it fixes the glide rather than using it.
-- **Hypotheses from Track D, under the pre-registered test** (glide moves outside 22-24 deg AND return gain > reference seed std):
+- **Hypotheses from energy-model redesign, under the pre-registered test** (glide moves outside 22-24 deg AND return gain > reference seed std):
   - H1 weak glide signal (`shape10`): not supported.
   - H2 action scaling (`gain3`, `std`): not supported.
   - H3 untuned PPO (`clip01`, `ent`, `mecanna`): not supported.
@@ -123,11 +123,11 @@ python -m glider_rl.animate --config results/models/e_best_tune_std_config.yaml 
 
 ---
 
-## Track D: buoyancy-pump energy model (2026-11-28, last updated 23:10 UTC)
-All numbers are from the FRESH test split (seeds 400000-400199, 200 maps), each final model evaluated once as pre-registered in docs/EVAL_PROTOCOL.md (Track D entry, written before any evaluation on these seeds). Sources: `results/b_summary.csv`, `results/b_paired.csv`, `results/b_tradeoff.csv`, `results/b_glide.csv`, raw per-episode rows in `results/eval/b_*.csv`. Regenerate tables and figures with `python run_all.py`; re-run the evaluation from models with `python run_all.py --evaluate-b` (needs `results/runs/b_*/val_model.zip`, git-ignored; it skips CSVs that already exist). Reading = DRAFT. **This is a simulation study. Nothing here is validated against a real glider.**
+## Energy-model redesign: buoyancy-pump energy model (2026-11-28, last updated 23:10 UTC)
+All numbers are from the FRESH test split (seeds 400000-400199, 200 maps), each final model evaluated once as pre-registered in docs/EVAL_PROTOCOL.md (energy-model redesign entry, written before any evaluation on these seeds). Sources: `results/b_summary.csv`, `results/b_paired.csv`, `results/b_tradeoff.csv`, `results/b_glide.csv`, raw per-episode rows in `results/eval/b_*.csv`. Regenerate tables and figures with `python run_all.py`; re-run the evaluation from models with `python run_all.py --evaluate-b` (needs `results/runs/b_*/val_model.zip`, git-ignored; it skips CSVs that already exist). Reading = DRAFT. **This is a simulation study. Nothing here is validated against a real glider.**
 
 ### What was built
-- `energy_model: legacy | buoyancy` switch. Legacy is unchanged and still the default; a parity test pins the Track A numbers. 61 tests pass.
+- `energy_model: legacy | buoyancy` switch. Legacy is unchanged and still the default; a parity test pins the Stage 1 build numbers. 61 tests pass.
 - Cycle-averaged buoyancy model (`src/glider_rl/energy.py`):
   - steady-glide polar from Leonard & Graver 2001;
   - cycle energy = hotel x time + fixed + pump (2 B d / eta), structured as in Yang 2022;
@@ -182,7 +182,7 @@ All numbers are from the FRESH test split (seeds 400000-400199, 200 maps), each 
    - The glide's effect on one 10-minute step's reward is small next to the progress shaping.
    - The KL limit and LR decay keep updates small.
    - A plain MLP has to read 242 coarse-map entries.
-   - Compared with Track A (legacy model: 80-85% success), the larger observation and the 2-D action made learning harder.
+   - Compared with Stage 1 build (legacy model: 80-85% success), the larger observation and the 2-D action made learning harder.
 
 ### Not done
 - No experiment to test the diagnosis: no reward rescaling for the glide, no larger target_kl, no CNN on the coarse map, no residual RL on the planner. Scope was frozen before the deadline.
@@ -193,7 +193,7 @@ All numbers are from the FRESH test split (seeds 400000-400199, 200 maps), each 
 
 ---
 
-## Track A build (legacy energy model)
+## Stage 1 build build (legacy energy model)
 
 Last updated: 2026-11-18 08:05 IST (02:35 UTC). All numbers below are measured on the 200 TEST maps (seeds 100000-100199) unless stated, and are regenerated by `python run_all.py` from the raw per-episode CSVs in `results/eval/`. Reading of the numbers = DRAFT (one person's interpretation, not peer-reviewed).
 
@@ -258,4 +258,4 @@ Nothing is left running. To continue the work, start from "Unfinished work" belo
 - Retraining under observation noise (robustness tested only at evaluation time).
 - Giving RL the same global information as the planner (e.g. a coarse full-field map) or a hybrid planner+RL; a smoother planner controller.
 - A Colab notebook (the committed model and the `animate --rl-run <zip>` command are the starting point).
-- Track B (literature/) is owned by another session and was not touched.
+- Literature work (literature/) was not touched here.

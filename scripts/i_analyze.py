@@ -1,7 +1,7 @@
-"""Track I evaluation and tables (pre-registered in docs/EVAL_PROTOCOL.md, Track I entry).
+"""residual RL follow-up (first run) evaluation and tables (pre-registered in docs/EVAL_PROTOCOL.md, residual RL follow-up (first run) entry).
 
     python scripts/i_analyze.py base [--parallel N]   # baselines on fresh3 (700000-700199) at weights 0, 1, 4
-    python scripts/i_analyze.py rl [--parallel N]     # finished Track I runs + Track E best plain RL, on fresh3, ONCE
+    python scripts/i_analyze.py rl [--parallel N]     # finished residual RL follow-up (first run) runs + observation study best plain RL, on fresh3, ONCE
     python scripts/i_analyze.py report                # results/i_summary.csv, i_paired.csv, i_glide.csv, i_criteria.csv, figure
 
 Residual RL (i_res) is a HYBRID: compensated rule + learned bounded correction, not RL from scratch.
@@ -65,7 +65,7 @@ def cmd_base(parallel: int) -> None:
 
 
 def eval_e_best() -> None:
-    """Track E best plain RL (results/models/e_best_tune_std_s*.zip) at the main weight."""
+    """observation study best plain RL (results/models/e_best_tune_std_s*.zip) at the main weight."""
     from glider_rl.evaluate import evaluate, rl_policy
     from glider_rl.utils import load_config, set_by_path, split_seeds
     out = EVAL / "i_fresh3_e_best_r1.csv"
@@ -186,7 +186,7 @@ def figure(S: pd.DataFrame, G: pd.DataFrame) -> None:
     ax[0].set(xlabel="w_energy / w_time", ylabel="mean glide angle [deg]", title="Glide vs weight (fresh3)")
     ax[1].set(xlabel="w_energy / w_time", ylabel="success rate", title="Success (fresh3)")
     ax[0].legend(fontsize=7)
-    fig.suptitle("Track I: residual RL = HYBRID (compensated rule + learned correction)", fontsize=9)
+    fig.suptitle("residual RL follow-up (first run): residual RL = HYBRID (compensated rule + learned correction)", fontsize=9)
     fig.tight_layout()
     (RES / "figures").mkdir(exist_ok=True)
     fig.savefig(RES / "figures" / "i_glide_success.png", dpi=130)

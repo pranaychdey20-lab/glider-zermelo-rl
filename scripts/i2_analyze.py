@@ -1,10 +1,10 @@
-"""Track I2 evaluation and tables (pre-registered in docs/EVAL_PROTOCOL.md, Track I2 entry).
+"""residual RL follow-up (rerun) evaluation and tables (pre-registered in docs/EVAL_PROTOCOL.md, residual RL follow-up (rerun) entry).
 
     python scripts/i2_analyze.py base    # baselines on fresh4 (800000-800199) at weights 0, 1, 4 + plain RL (main weight)
-    python scripts/i2_analyze.py rl      # the Track I2 residual runs on fresh4, ONCE (finished or cut with a val checkpoint)
+    python scripts/i2_analyze.py rl      # the residual RL follow-up (rerun) residual runs on fresh4, ONCE (finished or cut with a val checkpoint)
     python scripts/i2_analyze.py report  # results/i2_per_run.csv, i2_summary.csv, i2_criteria.csv, figures/i2_per_seed.png
 
-Labels: 'plain_rl' = PPO outputs heading and glide itself (Track E best, 5 seeds, 2M steps, not retrained);
+Labels: 'plain_rl' = PPO outputs heading and glide itself (observation study best, 5 seeds, 2M steps, not retrained);
 'residual_rl_hybrid' = compensated rule + learned bounded correction.
 """
 from __future__ import annotations
@@ -150,7 +150,7 @@ def cmd_report() -> None:
             summ.append(row)
     S = pd.DataFrame(summ)
     old = RES / "i_summary.csv"
-    if old.exists():   # Track I, kept for comparison
+    if old.exists():   # residual RL follow-up (first run), kept for comparison
         o = pd.read_csv(old)
         o["status"] = "preliminary (1 seed, 1M steps; fresh3 700000-700199)"
         o["method"] = o.method.replace({"e_best_plain_rl": PLAIN, "plain_rl_consfix": "plain_rl_consfix_ablation"})
@@ -214,7 +214,7 @@ def figure(PR: pd.DataFrame, S: pd.DataFrame) -> None:
     ax[2].axhline(1.0, color="#1f77b4", lw=1)
     ax[2].axhline(0.98, color="grey", lw=0.8, ls="--")
     ax[0].legend(fontsize=7)
-    fig.suptitle("Track I2 (fresh maps 800000-800199): residual RL = HYBRID (compensated rule + learned correction)", fontsize=9)
+    fig.suptitle("residual RL follow-up (rerun) (fresh maps 800000-800199): residual RL = HYBRID (compensated rule + learned correction)", fontsize=9)
     fig.tight_layout()
     fig.savefig(RES / "figures" / "i2_per_seed.png", dpi=130)
 

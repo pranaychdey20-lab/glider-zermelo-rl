@@ -1,6 +1,6 @@
-# Needs from the student (Track D, 2026-11-28)
+# Needs from the student (energy-model redesign, 2026-11-28)
 
-The buoyancy model (`src/glider_rl/energy.py`) uses two papers I could read in full (Leonard & Graver 2001; Yang et al. 2022) plus numbers quoted from abstracts. Several parameters are ASSUMED (docs/ASSUMPTIONS.md, "Track D"). With college access, please copy the following and drop them into `literature/` (a photo of the table is fine). Each item replaces an assumption.
+The buoyancy model (`src/glider_rl/energy.py`) uses two papers I could read in full (Leonard & Graver 2001; Yang et al. 2022) plus numbers quoted from abstracts. Several parameters are ASSUMED (docs/ASSUMPTIONS.md, "energy-model redesign"). With college access, please copy the following and drop them into `literature/` (a photo of the table is fine). Each item replaces an assumption.
 
 | # | Paper | What to copy | Replaces |
 |---|---|---|---|

@@ -144,7 +144,7 @@ Stage 6: (1) figures become reproducible without the model files (which are not 
 Stage 7: (1) the planner has global knowledge of the currents; quantifying the gap between local-sensing RL and a full-knowledge planner (and showing RL clearly beats the naive heading) is itself the result. (2) it was designed after the test results were known, so its test numbers may be optimistic by selection; fresh maps give an unbiased check. (3) the assumed energy model (no buoyancy pump, energy ~ time) and the 2D, perfectly known, synthetic current fields (no forecast error, no vertical structure).
 
 ---
-## Track D (buoyancy-pump energy model), 2026-11-28
+## Energy-model redesign (buoyancy-pump energy model), 2026-11-28
 
 ### D1. The buoyancy model
 **What was built.** `src/glider_rl/energy.py`: a glider does not have a propeller; it pumps oil to become slightly lighter or heavier than water (net buoyancy B) and its wings turn the sinking or rising into forward motion. In a steady glide three forces balance: net buoyancy (vertical), lift (perpendicular to the path) and drag (along the path). Leonard & Graver's eq. 39 turns that into: for a glide angle gamma, the angle of attack solves K_D a^2 - K_L tan(gamma) a + K_D0 = 0, and the speed follows from B = C_R(gamma) V^2. Energy per dive cycle = hotel power x cycle time + a fixed part + pump work (pressure x pumped volume / efficiency).
@@ -157,7 +157,7 @@ Stage 7: (1) the planner has global knowledge of the currents; quantifying the g
 
 ### D2. Fairness: same choices, same information
 **What was built.** The planner chooses a glide angle per graph edge from 5 levels with the same energy model and weights as RL; it plans on the same 11 x 11 coarse current map that is now part of the RL observation (`fields.CoarseSnapshot`); its path follower and the new `compensated` baseline use only the local current, which RL also sees. The old full-knowledge planner is kept as a labelled "privileged" experiment.
-**Key idea.** A comparison only says something about the *method* if the competitors get the same information and the same control options. In Track A the planner saw the whole 1 km field while RL saw an 8 km patch, so "planner wins" partly measured information, not skill.
+**Key idea.** A comparison only says something about the *method* if the competitors get the same information and the same control options. In Stage 1 build the planner saw the whole 1 km field while RL saw an 8 km patch, so "planner wins" partly measured information, not skill.
 **Change this and watch.** `python -m glider_rl.evaluate --config configs/buoyancy.yaml --split val --methods planner_energy planner_energy_full --max-maps 30 --out /tmp/x.csv`: the gap between coarse and true-field planning is the value of fine-scale information.
 **Explain it back.**
 1. Why is choosing the glide per edge by a simple minimum exact here, while turning cost needed (cell, direction) nodes?
@@ -191,7 +191,7 @@ Stage 7: (1) the planner has global knowledge of the currents; quantifying the g
 2. Why is a mean glide equal to the action-range midpoint a warning sign for a learned policy?
 3. The planner with the true field is only about 4 points better than with the coarse map. What does that say about why RL loses?
 
-### Answers (Track D)
+### Answers (energy-model redesign)
 D1: (1) the drag scale k is calibrated so the speed at the reference glide is 0.26 m/s for whatever B we assume; B and k only appear as B/k in the speed, so B only matters through the pump energy. (2) shallow glides are slow, and the hotel load is paid per hour; with a big hotel load the time saved by a steeper glide can outweigh the extra pump strokes (Yang 2022 Fig. 4a: the optimal pitch rises with hotel load). (3) it proves the code implements L&G's equations correctly with their coefficients; it does not prove the coefficients describe an ocean glider (ROGUE is an 11 kg lab vehicle).
 
 D2: (1) without turning cost an edge's cost depends only on that edge, so the cheapest glide per edge gives the cheapest path; with turning cost the cost depended on the previous edge's heading, which needs the direction in the node. (2) RL sees a finer 5 x 5 local patch (2 km spacing) every step and the coarse map updated in time; the planner computes a global optimum on the coarse map with a search RL has to approximate. (3) it uses exactly the local current RL can observe and the same glide choices, so beating it shows RL learned more than local current compensation.
@@ -201,7 +201,7 @@ D4:
 (2) A Gaussian policy starts with mean action 0, which maps to the middle of the range. If the mean never moves, the policy is not using that action, and the glide cannot respond to the weights or to the currents.
 (3) Fine-scale information is worth little here; the planner already does well with the same coarse map RL sees. The RL gap is therefore about learning (credit assignment for the glide, small PPO updates, reading the map with an MLP), not about missing information.
 
-## Track E (did the papers' recipes fix RL?), 2026-11-29
+## Observation study (did the papers' recipes fix RL?), 2026-11-29
 
 ### E1. Gunnarson's observation study on our maps
 **What was done.** We trained the same PPO agent with three observations, 3 seeds each, and tested each once on 200 fresh maps (500000-500199):
@@ -228,29 +228,29 @@ A preference-conditioned policy (Hayes 2022) learns one policy for all time/ener
 2. What does a glide that stays at the action midpoint for every configuration and every weight tell you about where the learning problem is?
 3. Why was the best configuration chosen on validation maps and tested once on new maps, instead of picking the best test score?
 
-### Answers (Track E)
+### Answers (observation study)
 (1) J is computed only on maps both agents solve. (b) solves 4.5 points more maps, but on the shared maps it flies faster and spends much more energy (energy / straight 1.19 vs 1.07). Its objective there is 2% worse (J ratio 1.020).
 (2) The policy's mean glide never depended on the state or on the weight. The problem is credit assignment for that action under PPO at this budget, not information. The planner, with the same map, moves its glide by 8 deg.
 (3) Choosing among 7 configurations by test score would pick partly on luck and overstate the result. Validation picks; the untouched test split measures.
 
-### I1. Residual RL: let the rule drive, learn only the correction (Johannink 2019; Track I)
+### I1. Residual RL: let the rule drive, learn only the correction (Johannink 2019; residual RL follow-up (first run))
 **What was done.** Instead of learning steering and glide from nothing, the agent's action is ADDED to the compensated rule's action: up to 15 deg more or less turn per step, up to 4 deg steeper or shallower glide. The last layer of the policy starts at zero, so before training the agent is exactly the rule. We also made PPO optimise the quantity we score (discount 0.999 and a progress bonus k(0.999 Phi' - Phi) that cannot be farmed). One seed per setting, 1M steps, tested once on 200 new maps.
 
 **Key idea.** A hybrid starts where the rule is, so even a noisy gradient can only make small changes around a decent controller. It worked a little: at the main weight it beats the rule on the objective by 3% (J ratio 0.970, CI 0.949-0.991) with the same success (`results/i_paired.csv`). It did not learn the glide trade-off: the rule already changes its glide by 4.2 deg between "time only" and "energy x4", and the residual reduced that to 3.3 deg. Passing a test "on the letter" while the effect belongs to the base controller is why you should always report what the base alone does.
 
-**Change this and watch.** `python -c "import pandas as pd; print(pd.read_csv('results/i_glide.csv').round(2))"`: compare `residual_rl_hybrid` with `compensated` at each ratio. Then watch `results/figures/i_demo_val10006.gif`: the hybrid's path stays close to the rule's. On this one map (fixed in advance as in Track E, not chosen for the result) it is WORSE than the rule (25.0 h / 218 kJ vs 23.7 h / 178 kJ): a 3% average gain does not mean every map improves.
+**Change this and watch.** `python -c "import pandas as pd; print(pd.read_csv('results/i_glide.csv').round(2))"`: compare `residual_rl_hybrid` with `compensated` at each ratio. Then watch `results/figures/i_demo_val10006.gif`: the hybrid's path stays close to the rule's. On this one map (fixed in advance as in observation study, not chosen for the result) it is WORSE than the rule (25.0 h / 218 kJ vs 23.7 h / 178 kJ): a 3% average gain does not mean every map improves.
 
 **Explain it back.**
 1. Why does zero-initialising the last layer make the untrained hybrid identical to the rule, and why is that useful for a noisy gradient?
 2. The glide criterion passed. Why is that NOT evidence that RL learned the glide here?
 3. Why can the hybrid at weight 0 only make the glide shallower?
 
-### Answers (Track I)
+### Answers (residual RL follow-up (first run))
 (1) The action mean is the last layer's output; with zero weights and bias it is 0 for every observation, and residual 0 = the rule's action. The learner then only needs gradient signs for small corrections near a good controller, instead of finding a whole policy from a constant 23-deg start.
 (2) The test measures the TOTAL glide; the rule contributes 4.2 deg of weight-dependence by itself and the residual's own shifts were -1.0 and -0.0 deg.
 (3) At weight 0 the rule already flies the steepest allowed glide (27.19 deg, the upper limit), so any residual is clipped on the steep side.
 
-### I2. Why one seed is not enough (Track I2)
+### I2. Why one seed is not enough (residual RL follow-up (rerun))
 **What was done.** The residual (hybrid) experiment was repeated with 2M steps and 3-5 seeds per weight, on new maps (800000-800199).
 **Key idea.** With one seed the hybrid looked 3% better than the rule (J 0.970). With five seeds the average is 1.3% better (J 0.987, CI 0.972-1.001), and it no longer passes the bar written down in advance (0.98). Single runs spread from 0.971 to 1.002 (`results/i2_per_run.csv`). The first seed happened to be near the good end. A pre-registered bar plus several seeds is what keeps a lucky run from becoming a claim.
 **Change this and watch.** Open `results/figures/i2_per_seed.png`: one green dot per seed. Count how many dots are below the dashed 0.98 line at weight 1. Then read docs/RESIDUAL_RUNS.md for each run's story.

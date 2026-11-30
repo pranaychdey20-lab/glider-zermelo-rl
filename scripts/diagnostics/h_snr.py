@@ -1,4 +1,4 @@
-"""Track H: signal-to-noise of the glide policy gradient (validation maps 10000-10049).
+"""glide diagnosis: signal-to-noise of the glide policy gradient (validation maps 10000-10049).
 Split mode (heading = compensated crab heading, agent sets glide). Glide action a_t = mu + sigma*eps_t, eps ~ N(0,1),
 i.i.d. per step (what a Gaussian PPO policy does). Per step: return-to-go G_t (gamma=0.99 and 1.0).
 Advantage proxy A_t = G_t - mean_k G_t over the K episodes on the same map at the same step (a strong baseline).

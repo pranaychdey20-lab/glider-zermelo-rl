@@ -1,4 +1,4 @@
-"""Track H: fixed-glide rollouts of the compensated rule and the coarse-map planner, VALIDATION maps 10000-10099 only.
+"""glide diagnosis: fixed-glide rollouts of the compensated rule and the coarse-map planner, VALIDATION maps 10000-10099 only.
 Per (method, energy weight, map): undiscounted episode return (val selection metric), discounted return from the
 start (gamma=0.99, what PPO maximises), success, J = time/T_scale + w_e * energy/E_scale (= -(R_time+R_energy)).
 Glide fixing: a private GlideModel copy whose `levels` is replaced by the one fixed glide (compensated + planner

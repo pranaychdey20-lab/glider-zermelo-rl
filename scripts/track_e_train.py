@@ -1,4 +1,4 @@
-"""Track E launcher: observation study + tuning runs, ordered seed-major (all configs at seed 0,
+"""observation study launcher: observation study + tuning runs, ordered seed-major (all configs at seed 0,
 then seed 1, then seed 2) so that a time cut removes the same seed from every configuration.
 Usage: python scripts/track_e_train.py [group ...]   (default: e_obs e_tune)"""
 import sys

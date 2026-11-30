@@ -10,7 +10,7 @@ which is the RL reward's time+energy part (both divided by the same T_scale).
 w_energy = 0 gives the time-optimal planner. Time-varying fields are planned on a frozen
 snapshot and re-planned every ``planner.replan_every`` steps.
 
-Buoyancy energy model (Track D): on every edge the planner also chooses the glide angle
+Buoyancy energy model (energy-model redesign): on every edge the planner also chooses the glide angle
 from ``buoyancy.planner_glide_levels`` evenly spaced values in [gamma_lo, gamma_hi]
 (the same model as RL): per glide g the edge time is T_g = length / s(v_h(g)) and
     cost = (w_time + w_energy * P(g) / P(nominal)) * T_g  [+ turn term if e_turn > 0]

@@ -30,8 +30,8 @@ Honesty note. The first literature pass (literature/papers_table.md) only verifi
 4. The learner is compared with an optimal planner or a strong analytic heuristic; PPO needs a careful recipe; multiple seeds.
 5. RL is expected to approach, not clearly beat, a planner that knows the whole flow (R1: 15-23% slower on three examples). Our measured gap (about 5% more energy, 10-11% more time vs the energy-aware planner on maps both solve) is in the same range, but the setups differ and the numbers are not directly comparable.
 
-## Track E re-check of R6 (Mecanna et al. 2025), 2026-11-29, arXiv 2505.05525v2 HTML
+## Observation study re-check of R6 (Mecanna et al. 2025), 2026-11-29, arXiv 2505.05525v2 HTML
 - Section 3 (verbatim): ten random seeds; hyper-parameters "tuned manually"; "This tuning is essential as performance is highly sensitive to some of these hyperparameters" (learning rates, GAE parameters).
 - Section 6 / Table 5. Our HTML fetch was cut off, so these values come from an automated summary and are UNCONFIRMED: actor LR 1e-4, critic LR 1e-3, LR annealing, gamma 0.99, GAE lambda 1.0, 4 epochs, 5 minibatches, clip 0.1, entropy 0, target KL 0.02. Networks (Table 4): actor 2x40, critic 2x100, independent, ELU.
 - Their actor is a von Mises-Fisher distribution over a swimming direction, not a Gaussian. They have no second, bounded action like our glide angle.
-- Our `tune_mecanna` copies clip 0.1 and the separate 2x40 / 2x100 networks. It keeps one shared LR (3e-4, linear decay), not their 1e-4 / 1e-3, and keeps GAE lambda 0.95. The other Track E configurations test clip 0.1 and entropy separately.
+- Our `tune_mecanna` copies clip 0.1 and the separate 2x40 / 2x100 networks. It keeps one shared LR (3e-4, linear decay), not their 1e-4 / 1e-3, and keeps GAE lambda 0.95. The other observation study configurations test clip 0.1 and entropy separately.

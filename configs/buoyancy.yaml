@@ -1,4 +1,4 @@
-# Track D: buoyancy-pump energy model study. Inherits configs/default.yaml and overrides
+# Energy-model redesign: buoyancy-pump energy model study. Inherits configs/default.yaml and overrides
 # the keys below (deep merge). See docs/ASSUMPTIONS.md ("Buoyancy model") and EVAL_PROTOCOL.md.
 inherit: default.yaml
 energy_model: buoyancy

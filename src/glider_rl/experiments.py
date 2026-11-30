@@ -5,7 +5,7 @@ Usage:
     python -m glider_rl.experiments --group pareto ablations --parallel 4
     python -m glider_rl.experiments --group long --parallel 5   # extra: 6M-step main runs
     python -m glider_rl.experiments --group stable --parallel 5 # extra: LR decay + target KL
-    python -m glider_rl.experiments --group b_main b_pareto --parallel 4   # Track D buoyancy study
+    python -m glider_rl.experiments --group b_main b_pareto --parallel 4   # energy-model redesign buoyancy study
     python -m glider_rl.experiments --list
 
 Each run is ``python -m glider_rl.train --run <name> --seed <s> --set ...`` in its own
@@ -24,7 +24,7 @@ from .utils import REPO_ROOT, RESULTS_DIR, load_config
 
 PARETO_RATIOS = (0.0, 0.25, 1.0, 4.0, 16.0)   # w_energy / w_time, with w_time + w_energy = 2
 LONG_TIMESTEPS = 6_000_000                     # extra experiment: 3x the main budget
-BUOYANCY_CONFIG = REPO_ROOT / "configs" / "buoyancy.yaml"   # Track D (stable PPO + obs norm + val selection)
+BUOYANCY_CONFIG = REPO_ROOT / "configs" / "buoyancy.yaml"   # energy-model redesign (stable PPO + obs norm + val selection)
 
 
 @dataclass
@@ -61,7 +61,7 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
     runs += [Run(f"long_s{s}", s, [], "long", LONG_TIMESTEPS) for s in range(n_main_seeds)]
     runs += [Run(f"stable_s{s}", s, ["ppo.lr_schedule=linear", "ppo.target_kl=0.02"], "stable")
              for s in range(n_main_seeds)]
-    # Track D: buoyancy model. Main weight (ratio 1) 5 seeds; other Pareto weights 3 seeds.
+    # Energy-model redesign: buoyancy model. Main weight (ratio 1) 5 seeds; other Pareto weights 3 seeds.
     bc = str(BUOYANCY_CONFIG)
     runs += [Run(f"b_main_s{s}", s, [], "b_main", config=bc) for s in range(n_main_seeds)]
     for r in PARETO_RATIOS:
@@ -70,7 +70,7 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
         wt, we = pareto_weights(r)
         runs += [Run(f"b_pareto_r{r:g}_s{s}", s, [f"env.reward.w_time={wt}", f"env.reward.w_energy={we}"],
                      "b_pareto", config=bc) for s in range(n_seeds)]
-    # Track E (docs/EVAL_PROTOCOL.md, Track E entry): observation study (Gunnarson 2021) and a
+    # Observation study (docs/EVAL_PROTOCOL.md, observation study entry): observation study (Gunnarson 2021) and a
     # small, fixed set of PPO / action changes aimed at the glide control (Mecanna 2025),
     # all on the buoyancy model at the main weight, 2M steps, selected on validation maps only.
     for v, tag in (("goal", "a_goal"), ("goal_current", "b_goalcur"), ("full", "c_full")):
@@ -79,7 +79,7 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
         runs += [Run(f"e_tune_{name}_s{s}", s, ov, "e_tune", config=bc) for s in range(n_seeds)]
     for name, ov in E_TUNE.items():   # extra seeds 3-4 (only the selected configuration is launched)
         runs += [Run(f"e_tune_{name}_s{s}", s, ov, f"e_best_{name}", config=bc) for s in (3, 4)]
-    # Track E glide-control diagnostics (EVAL_PROTOCOL.md Track E addendum): main weight 3 seeds,
+    # Observation study glide-control diagnostics (EVAL_PROTOCOL.md observation study addendum): main weight 3 seeds,
     # plus seed 0 at w_energy/w_time = 0 and 4 for the pre-registered "glide learned" criterion.
     for mode in ("split", "discrete"):
         runs += [Run(f"e_diag_{mode}_s{s}", s, [f"env.action_mode={mode}"], "e_diag", config=bc) for s in range(n_seeds)]
@@ -87,7 +87,7 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
             wt, we = pareto_weights(r)
             runs.append(Run(f"e_diag_{mode}_r{r:g}_s0", 0, [f"env.action_mode={mode}", f"env.reward.w_time={wt}",
                                                             f"env.reward.w_energy={we}"], "e_diag_w", config=bc))
-    # Track I (EVAL_PROTOCOL.md Track I entry): residual RL on the compensated rule (Johannink 2019,
+    # Residual RL follow-up (first run) (EVAL_PROTOCOL.md residual RL follow-up (first run) entry): residual RL on the compensated rule (Johannink 2019,
     # a HYBRID) + objective-consistency fix (gamma 0.999 + gamma-correct potential shaping), at
     # w_energy/w_time 0, 1, 4 with 3 seeds; ablation 'consistency fix only' at 0 and 4, seed 0.
     for r in (0.0, 1.0, 4.0):
@@ -96,7 +96,7 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
         runs += [Run(f"i_res_r{r:g}_s{s}", s, I_RESIDUAL + I_CONSIST + w, "i_res", config=bc) for s in range(n_seeds)]
         if r != 1.0:
             runs.append(Run(f"i_cons_r{r:g}_s0", 0, I_CONSIST + ["ppo.log_std_init=-1.0"] + w, "i_cons", config=bc))
-    # Track I2 (EVAL_PROTOCOL.md Track I2 entry): same residual setup, 3 seeds x weights 0/1/4, longer budget.
+    # Residual RL follow-up (rerun) (EVAL_PROTOCOL.md residual RL follow-up (rerun) entry): same residual setup, 3 seeds x weights 0/1/4, longer budget.
     for s in range(n_seeds):
         for r in (0.0, 1.0, 4.0):
             wt, we = pareto_weights(r)
@@ -108,13 +108,13 @@ def all_runs(n_main_seeds: int = 5, n_seeds: int = 3) -> list[Run]:
     return runs
 
 
-# Track I settings (fixed before training). Residual initial std 0.37 (tune_std) and zero-initialised mean.
+# Residual RL follow-up (first run) settings (fixed before training). Residual initial std 0.37 (tune_std) and zero-initialised mean.
 I_CONSIST = ["ppo.gamma=0.999", "env.reward.potential_gamma=0.999"]
 I_RESIDUAL = ["env.action_mode=residual", "ppo.zero_init_action=true", "ppo.log_std_init=-1.0"]
 
 
-# Track E tuning configurations, fixed before any of them was trained (EVAL_PROTOCOL.md).
-# Reference = e_obs_c_full (Track D settings). Each changes ONE thing except 'mecanna'.
+# Observation study tuning configurations, fixed before any of them was trained (EVAL_PROTOCOL.md).
+# Reference = e_obs_c_full (energy-model redesign settings). Each changes ONE thing except 'mecanna'.
 E_TUNE: dict[str, list[str]] = {
     "clip01": ["ppo.clip_range=0.1"],                                   # Mecanna: clip 0.1
     "ent": ["ppo.ent_coef=0.005"],                                      # small positive entropy bonus

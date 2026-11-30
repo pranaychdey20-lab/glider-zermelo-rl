@@ -7,7 +7,7 @@ Writes to results/runs/<run>/: config.yaml, model.zip (git-ignored), episodes.cs
 (one row per finished training episode), progress.csv (SB3 logger) and TensorBoard
 events in results/tb/<run>.
 
-Optional (Track D, ``ppo.normalize_obs`` / ``ppo.val_every``): observation normalisation
+Optional (energy-model redesign, ``ppo.normalize_obs`` / ``ppo.val_every``): observation normalisation
 (SB3 VecNormalize; statistics saved as ``<model>_vecnorm.npz``) and validation-based
 checkpoint selection: every ``val_every`` steps the deterministic policy is run on the
 first ``val_maps`` validation maps (splits.val, never test maps) and the checkpoint with

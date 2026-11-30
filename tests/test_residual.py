@@ -1,4 +1,4 @@
-"""Track I tests: residual RL mode on the compensated rule, zero-initialised policy, gamma-correct shaping."""
+"""residual RL follow-up (first run) tests: residual RL mode on the compensated rule, zero-initialised policy, gamma-correct shaping."""
 import numpy as np
 import pytest
 from gymnasium.utils.env_checker import check_env

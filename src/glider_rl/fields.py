@@ -293,7 +293,7 @@ class CoarseSnapshot(CurrentField):
     """Frozen, coarse view of a field: samples on an n x n grid at time t0, bilinear in between.
 
     This is exactly the information in the RL agent's ``global_map`` observation; the
-    'coarse' planner plans on it (docs/ASSUMPTIONS.md, Track D fairness).
+    'coarse' planner plans on it (docs/ASSUMPTIONS.md, energy-model redesign fairness).
     """
 
     def __init__(self, field: CurrentField, t0: float, size: float, n: int) -> None:

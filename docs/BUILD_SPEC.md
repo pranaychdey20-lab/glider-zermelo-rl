@@ -1,4 +1,4 @@
-# BUILD SPEC (Track A)
+# BUILD SPEC (Stage 1 build)
 
 Build, test and document a reproducible research project in this repo:
 "Reinforcement-learning, energy-aware navigation of an underwater glider through synthetic ocean-current fields, benchmarked against straight-line and classical planning."
@@ -9,7 +9,7 @@ Problem: a glider moves at ~0.3 m/s and ocean currents are of similar speed, so 
 - CPU only (container: 4 cores, 15 GB). No hardware, no field data, no paid APIs. Network only for pip install.
 - Python 3.10+: numpy, scipy, matplotlib, gymnasium, stable-baselines3, torch (CPU wheel), pytest, pyyaml, pandas, imageio. Use pathlib, no bash-only scripts.
 - Config-driven (configs/default.yaml), deterministic given a seed, one command to train, one to evaluate.
-- Git: commit after every stage; `git pull --rebase origin main` then `git -c push.negotiate=true push origin main`. Only touch non-literature paths (another session owns literature/). Never commit secrets or files > 50 MB.
+- Git: commit after every stage; `git pull --rebase origin main` then `git -c push.negotiate=true push origin main`. Only touch non-literature paths (the literature/ folder is handled separately). Never commit secrets or files > 50 MB.
 
 ## Model spec (deviate only with a note in docs/ASSUMPTIONS.md)
 - Domain 50x50 km, 2D. Glider speed through water V=0.3 m/s constant. dt=600 s, max 400 steps. Start/goal sampled 20-35 km apart. Goal radius 1 km. Leaving domain = failure.

@@ -24,12 +24,12 @@ E_scale = P(nominal glide) * T_scale. Extra observation entries, appended after 
             the domain (``env.global_map``; the same samples the 'coarse' planner plans on)
 The legacy observation (62 entries) is unchanged when both are off.
 
-Observation variants (``env.obs_variant``, Track E, Gunnarson et al. 2021 observation study):
-    full          everything above (default; Track D main)
+Observation variants (``env.obs_variant``, observation study, Gunnarson et al. 2021 observation study):
+    full          everything above (default; energy-model redesign main)
     goal          flow-blind: goal-relative entries only = [0:4] distance/heading to goal,
                   [56:58] elapsed time / energy, [60:62] goal bearing, [62] last glide
     goal_current  goal + [4:6] local current at the glider (no patch, no position, no map)
-Track E options (defaults reproduce Track D exactly): ``env.reward.dense_scale`` multiplies
+Observation study options (defaults reproduce energy-model redesign exactly): ``env.reward.dense_scale`` multiplies
 the time, energy and progress terms (Gunnarson's x10 shaping scale; terminal terms unchanged);
 ``buoyancy.glide_action_gain`` g maps the glide action as clip(g * a) before the linear map.
 Glide-control diagnostics (``env.action_mode``, buoyancy only; default ``continuous``):
@@ -37,12 +37,12 @@ Glide-control diagnostics (``env.action_mode``, buoyancy only; default ``continu
               crab heading from the local current at the chosen glide's speed (baselines.py)
     discrete  MultiDiscrete([13, 5]): heading change in 13 levels (-30..30 deg, 5 deg apart)
               and the glide as one of the planner's 5 levels
-    residual  Track I, residual RL (Johannink et al. 2019) = a HYBRID, not RL from scratch:
+    residual  residual RL follow-up (first run), residual RL (Johannink et al. 2019) = a HYBRID, not RL from scratch:
               Box(2); the env first computes the 'compensated' rule's action (baselines.py,
               unchanged, same reward weights), then adds the agent's residual: heading change
               rule + a[0] * residual_heading_deg (then clipped to +/- max_turn_deg), glide
               rule + a[1] * residual_glide_deg (clipped to the glide range). a = 0 -> the rule.
-Track I objective-consistency option ``env.reward.potential_gamma`` (default null = Track A-H
+Residual RL follow-up (first run) objective-consistency option ``env.reward.potential_gamma`` (default null = Stage 1 to glide-diagnosis
 progress term k (d_prev - d_now)/d0): with a value g the progress term is the gamma-correct
 potential shaping k (g Phi(s') - Phi(s)), Phi = -d/d0, i.e. k (d_prev - g d_now)/d0. Use g =
 ppo.gamma. Phi of the terminal state is its true -d/d0 (not 0), so leaving the domain is never

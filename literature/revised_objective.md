@@ -1,6 +1,6 @@
 # Revised objective: buoyancy-pump energy model (draft for your review, 2026-11-28)
 
-Status: a proposal. The simulator code belongs to the build session, and the build spec says model changes need a note in `docs/ASSUMPTIONS.md`. I have changed no code.
+Status: a proposal. The simulator code belongs to the Stage 1 build, and the build spec says model changes need a note in `docs/ASSUMPTIONS.md`. I have changed no code.
 
 ## Why revise
 The build found two problems (see `docs/HANDOFF.md`):
