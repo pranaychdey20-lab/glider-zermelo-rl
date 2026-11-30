@@ -4,6 +4,10 @@
 
 *Validation map 10006. Red: straight line. Purple: energy-aware planner. Orange: time-optimal planner. Green: Plain RL (PPO). The map was picked by a fixed rule on validation maps, not on test maps.*
 
+![Demo: Residual RL (hybrid) against the compensated rule and the planner on validation map 10006](results/figures/i2_demo_val10006.gif)
+
+*Same validation map. Blue: current-compensated rule. Purple: energy-aware planner. Green: Residual RL (hybrid), the rule plus a small learned correction (final 2M-step model). Higher-quality video files: [Plain RL demo (MP4)](results/figures/e_demo_val10006.mp4), [Residual RL demo (MP4)](results/figures/i2_demo_val10006.mp4). The time and energy of each controller are printed in the side panel of each animation. This is one hand-picked map, not the average; the averages are in the results section.*
+
 This is my student project on getting an underwater glider from a start point to a goal through a strong, changing ocean current while using little time and little energy (a Zermelo navigation problem). I built a simulator, a physics-informed energy model, two classical controllers, a grid planner and two kinds of reinforcement learning, and compared them on pre-registered map splits. **Everything here is a simulation study. Nothing is validated on a real glider.**
 
 ![Residual RL (hybrid) against the compensated rule, per training seed](results/figures/i2_per_seed.png)
