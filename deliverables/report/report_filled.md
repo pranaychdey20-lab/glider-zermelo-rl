@@ -504,6 +504,20 @@ python deliverables/make_demo.py --kind residual --map 10006
 
 The training and evaluation commands for each study are listed in `docs/HANDOFF.md`, and every pre-registration is in `docs/EVAL_PROTOCOL.md`. `HOWTOUSE.md` explains how to run a live demo.
 
+## Supplementary verification: a minimal MATLAB/Octave simulation
+
+This subsection is a small supplementary check. It is not part of the method behind any result in this report: all results come from the Python code. To confirm that the current field and the kinematics are implemented as described, I re-implemented them independently in about 150 lines of MATLAB/Octave (folder `matlab/`, with a table mapping every parameter to its Python source in `matlab/README.md`). It flies one glider under a hand-set field of four Gaussian eddies and a weak drift, with parameters taken from `configs/default.yaml` and `src/glider_rl/fields.py`. The two equations it implements are the divergence-free current and the ground-velocity law,
+
+$$u=\frac{\partial\psi}{\partial y},\quad v=-\frac{\partial\psi}{\partial x},\qquad \dot{\mathbf p}=V(\cos h,\sin h)+(u,v)(\mathbf p),$$
+
+and the current-compensated heading, $V(\cos h,\sin h)=s\,\mathbf d-\mathbf c$ with $s=\mathbf c\cdot\mathbf d+\sqrt{V^2-(\mathbf c\times\mathbf d)^2}$ ($\mathbf d$ the unit vector to the goal, $\mathbf c$ the local current).
+
+![Figure 8. Supplementary MATLAB/Octave check: straight-line (red) and current-compensated (blue) paths over one hand-set eddy field. Figure source: `matlab/glider_sim.m`.](assets/fig_matlab_trajectory.png){width=60%}
+
+**What it confirms.** (i) The field is divergence-free to numerical precision: the largest $|\partial_x u+\partial_y v|$ on a $51\times51$ grid is $2\times10^{-13}$ per second (relative to speed per kilometre: $4\times10^{-10}$; the Python test requires $10^{-6}$). (ii) For the same field, start and goal, the Python code (`dynamics.py`, `planner.py`, `configs/default.yaml`) and the MATLAB/Octave code give identical results, and the two trajectories agree to 0.0005 m (the rounding of the saved files): straight line 36.67 h, 41.31 km, 67.62 kJ; current-compensated 23.17 h, 33.43 km, 43.79 kJ (energy is the assumed legacy proxy of Section 3).
+
+**What it does not cover.** It has no reinforcement learning, no grid planner, no buoyancy-pump energy model, no jet or double-gyre field and no evaluation protocol. The eddy layout was hand-chosen (picked so that both heading laws reach the goal), and the compensated law, which uses only the local current, does not always succeed, so the figure illustrates the physics and is not a statistic; the comparisons that count are the 200-map Python evaluations. The scripts were run with GNU Octave 8.4.0 and were not run in MATLAB (no licence was available), although they use only core functions.
+
 # Results and Discussion
 
 All numbers in this section are produced from the CSV files in `results/` by `deliverables/build_report.py`. Sections 5.1 to 5.4 use my first fresh split (seeds 400000 to 400199, 200 maps); Section 5.7 reports the observation study and tuning on a second fresh split (seeds 500000 to 500199), which holds the final numbers for the tuned plain RL (PPO) agent. Both use the main weight $w_t=w_e=1$. Figures are from `results/figures/`. A value shown as TBD was not available when this document was generated.
@@ -523,7 +537,7 @@ Table: Table 11. Headline results, buoyancy model, fresh test split (main weight
 
 Table notes: time and energy are means over the 91 maps every method solves; energy/straight is the per-map ratio on maps both solve; plain RL (PPO) is mean $\pm$ std over 5 training seeds, CI is the map bootstrap. The planner and plain RL (PPO) rows use the same coarse $11\times11$ map. The privileged planner on the true field reaches 94.0% success with energy/straight 0.92 (a separate, labelled experiment).
 
-![Figure 8. Headline results on the fresh split (buoyancy study). Figure from `results/figures/b_results_main.png`.](../results/figures/b_results_main.png){width=100%}
+![Figure 9. Headline results on the fresh split (buoyancy study). Figure from `results/figures/b_results_main.png`.](../results/figures/b_results_main.png){width=100%}
 
 **Pre-registered verdicts.**
 
@@ -556,7 +570,7 @@ The double gyre is an easier field for every method. The ordering matches the ma
 
 ## Time-energy trade-off
 
-![Figure 9. Time-energy plane on common maps (buoyancy study). Figure from `results/figures/b_pareto.png`.](../results/figures/b_pareto.png){width=95%}
+![Figure 10. Time-energy plane on common maps (buoyancy study). Figure from `results/figures/b_pareto.png`.](../results/figures/b_pareto.png){width=95%}
 
 | Family | w_e/w_t | Success | Time [h] | Energy [kJ] | Mean glide [deg] |
 | :--- | ---: | ---: | ---: | ---: | ---: |
@@ -934,7 +948,7 @@ Table: Table 30. Residual RL (hybrid) rerun: summary by weight, with the rule, t
 
 Table: Table 31. Residual RL (hybrid) rerun: pre-registered glide-learned and planner tests
 
-![Figure 10. Residual RL (hybrid) rerun: the result of every run, by seed. Data: `results/i2_per_run.csv`.](assets/fig_resid_rerun.png)
+![Figure 11. Residual RL (hybrid) rerun: the result of every run, by seed. Data: `results/i2_per_run.csv`.](assets/fig_resid_rerun.png)
 
 **What the rerun shows.** (1) The hybrid is consistently a little cheaper than the rule: the J ratio against the rule is 0.971 to 1.002 over the 11 runs (9 of 11 below 1) and the success difference is 0.5 to 4.0 points. At the main weight (five seeds) the J ratio is 0.987 (CI [0.972, 1.001]), a gain of about 1.3% whose interval just reaches 1. (2) The preliminary one-seed result of Section 5.10 (J ratio 0.970) was the lucky end of this spread; I keep it as preliminary. (3) **Glide learned: NO.** The glide gap between weights 0 and 4 is 3.6 degrees, but the compensated rule alone moves it by 4.1 degrees and the learned correction changes the gap by -0.5 degrees; the main-weight objective test (0.987, bar 0.98) is also not met. The weight dependence of the glide is the rule's. (4) **Beats the planner: NO** at any weight (J ratio 1.13 to 1.25 per run; success 32 to 36 points lower). (5) Against plain RL (PPO) at the main weight (five seeds, not retrained here) the hybrid reaches the goal less often (56.8% against 70.8%, 14 points lower) while the J ratio on maps both solve is 1.003 (CI [0.978, 1.048], no difference): the hybrid stays tied to the route of the rule, and that route is what fails on hard maps.
 
@@ -948,13 +962,13 @@ Videos cannot play inside a Word document, so the figures below show still frame
 * **`demo_residual_rl_val10006`** (`deliverables/assets/demos/demo_residual_rl_val10006.mp4` / `.gif`): the **residual RL (hybrid)** agent (`results/models/i2_res_r1_s0.zip`) against the compensated rule and the energy-aware planner. Live command: `python deliverables/make_demo.py --kind residual --map 10006`.
 * **`demo_3way_val10006`**, **`demo_heldout_gyre_test100000`**, **`demo_rl_failure_val10000`** (in `deliverables/assets/demos/`): recorded earlier with my first (legacy) energy model and the small committed plain RL (PPO) model `results/models/main_s0.zip`; `python run_all.py` regenerates the originals in `results/figures/`, whose legends read "RL (PPO)", and the copies here read "plain RL (PPO)".
 
-![Figure 11. Frames of `demo_residual_rl_val10006` (start, middle, end), residual RL (hybrid).](assets/frames/demo_residual_rl_val10006_montage.png)
+![Figure 12. Frames of `demo_residual_rl_val10006` (start, middle, end), residual RL (hybrid).](assets/frames/demo_residual_rl_val10006_montage.png)
 
-![Figure 12. Frames of `demo_3way_val10006` (start, middle, end), legacy model. Red: straight line (captured by an eddy); orange: time-optimal planner; green: PPO.](assets/frames/demo_3way_val10006_montage.png)
+![Figure 13. Frames of `demo_3way_val10006` (start, middle, end), legacy model. Red: straight line (captured by an eddy); orange: time-optimal planner; green: PPO.](assets/frames/demo_3way_val10006_montage.png)
 
-![Figure 13. Frames of `demo_heldout_gyre_test100000` (start, middle, end), legacy model, held-out double gyre.](assets/frames/demo_heldout_gyre_test100000_montage.png)
+![Figure 14. Frames of `demo_heldout_gyre_test100000` (start, middle, end), legacy model, held-out double gyre.](assets/frames/demo_heldout_gyre_test100000_montage.png)
 
-![Figure 14. Frames of `demo_rl_failure_val10000` (start, middle, end), legacy model, a case where plain RL (PPO) fails.](assets/frames/demo_rl_failure_val10000_montage.png)
+![Figure 15. Frames of `demo_rl_failure_val10000` (start, middle, end), legacy model, a case where plain RL (PPO) fails.](assets/frames/demo_rl_failure_val10000_montage.png)
 
 ## Discussion
 

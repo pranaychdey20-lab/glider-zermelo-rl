@@ -988,7 +988,7 @@ def fill_toc(docx: Path, pages: dict[str, int]):
         pPr = OxmlElement("w:pPr")
         tabs = OxmlElement("w:tabs"); tab = OxmlElement("w:tab")
         tab.set(qn("w:val"), "right"); tab.set(qn("w:leader"), "dot"); tab.set(qn("w:pos"), "9350"); tabs.append(tab); pPr.append(tabs)
-        sp = OxmlElement("w:spacing"); sp.set(qn("w:before"), "60" if level == 1 else "0"); sp.set(qn("w:after"), "20"); pPr.append(sp)
+        sp = OxmlElement("w:spacing"); sp.set(qn("w:before"), "30" if level == 1 else "0"); sp.set(qn("w:after"), "10"); pPr.append(sp)
         ind = OxmlElement("w:ind"); ind.set(qn("w:left"), "0" if level == 1 else "400"); pPr.append(ind)
         p.append(pPr)
         def run(txt=None, fld=None, instr=None, bold=False, tabchar=False):
