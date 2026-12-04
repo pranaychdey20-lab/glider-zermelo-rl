@@ -50,8 +50,7 @@ md = "# Q&A preparation: 15 likely questions\n\nAnswers are short, written in my
 for i, (q, a) in enumerate(QA, 1):
     md += f"**{i}. {q}**\n\n{a}\n\n"
 md += f"Held-out double gyre (extra): Plain RL (PPO) {pct(gy.success_mean) if gy is not None else TBD} vs planner {pct(gp.success_mean) if gp is not None else TBD}; the double gyre is easier for every method.\n"
-import csv as _csv
-_mref = {r["heading_law"]: r for r in _csv.DictReader(open(ROOT / "matlab" / "results" / "python_reference.csv"))}
+_mref, _mchk = matlab_results()
 MQA = [
 ("Why is there a MATLAB/Octave version when the project is in Python?", "It is a small, independent re-implementation of the same field and kinematics equations in a second language (about 150 lines, folder `matlab/`). If two separate codes give the same numbers, a mistake in either is unlikely. It is a check and an illustration, not the project's main simulator, and it contains no RL, no planner and no buoyancy energy model."),
 ("How do you know the MATLAB code is right, and was it run in MATLAB?", f"The same hand-set field, start and goal flown through the real Python code give identical results: straight line {_mref['straight']['time_h']} h, {_mref['straight']['path_km']} km, {_mref['straight']['energy_kJ']} kJ; current-compensated {_mref['compensated']['time_h']} h, {_mref['compensated']['path_km']} km, {_mref['compensated']['energy_kJ']} kJ, and the trajectories agree to 0.0005 m. I ran it with GNU Octave 8.4.0. I did not run it in MATLAB (no licence); it uses only core functions, so it should work, but I have not tested that."),

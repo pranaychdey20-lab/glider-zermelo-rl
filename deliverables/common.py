@@ -121,3 +121,14 @@ def sanitize(text: str) -> str:
     text = re.sub(r"\bour\b", "my", text); text = re.sub(r"\bOur\b", "My", text)
     text = re.sub(r"\bwe\b", "I", text); text = re.sub(r"\bWe\b", "I", text)
     return text
+
+
+def matlab_results():
+    """Numbers written by matlab/glider_sim.m (Octave run) -> (summary rows by heading law, field-check dict).
+    Also copies the figure to assets/ so the report, deck and README all show the same PNG."""
+    import csv, shutil
+    m = ROOT / "matlab" / "results"
+    summ = {r["heading_law"]: r for r in csv.DictReader(open(m / "summary.csv"))}
+    chk = next(csv.DictReader(open(m / "field_check.csv")))
+    shutil.copyfile(m / "trajectory.png", ASSETS / "fig_matlab_trajectory.png")
+    return summ, chk

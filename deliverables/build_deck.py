@@ -705,14 +705,13 @@ bullets(s, 0.6, 1.4, 12.1, 5.5, ["Leonard & Graver Table II reproduced within 1.
         "This checks my model against numbers in two papers; it is not a validation against a real glider"], size=16, gap=7)
 
 # supplementary (appendix) slide: the MATLAB/Octave check; numbers read from matlab/results/python_reference.csv
-import csv as _csv
-_ref = {r["heading_law"]: r for r in _csv.DictReader(open(ROOT / "matlab" / "results" / "python_reference.csv"))}
+_ref, _chk = matlab_results()   # numbers written by matlab/glider_sim.m; also refreshes the figure copy
 _st, _co = _ref["straight"], _ref["compensated"]
 s = new("Supplementary: MATLAB/Octave check", "Appendix, supplementary. A small second-language re-implementation of the same physics, used as an independent check; not the core method and not a result.",
         "matlab/README.md, matlab/glider_sim.m, matlab/compare_with_python.py, matlab/results/.")
 bullets(s, 0.6, 1.4, 6.9, 5.5, [
     "What it is: about 150 lines of MATLAB/Octave, one glider in a hand-set field of four eddies; a supplementary check, not the core method",
-    f"What it reproduces: a divergence-free field (largest divergence 2e-13 per second) and, on the same inputs, the same time, path and energy as the Python code: straight line {_st['time_h']} h, compensated {_co['time_h']} h",
+    f"What it reproduces: a divergence-free field (largest divergence {float(_chk['max_div_per_s']):.0e} per second) and, on the same inputs, the same time, path and energy as the Python code: straight line {_st['time_h']} h, compensated {_co['time_h']} h",
     "Parameters come from configs/default.yaml and fields.py; the mapping is in matlab/README.md",
     "Limits: no RL, no planner, no buoyancy energy model, no evaluation; the field was hand-picked, so this illustrates the physics and is not a result",
     "Run with GNU Octave 8.4.0; not run in MATLAB (no licence)"], size=16, gap=8)

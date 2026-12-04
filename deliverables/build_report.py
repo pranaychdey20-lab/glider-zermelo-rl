@@ -787,6 +787,11 @@ def numbers():
     N["TRACKE_STATUS"] = ("is reported in Section 5.7" if csv("e_summary.csv") is not None else
                           "was still running when this document was generated; its results appear in Section 5.7 as TBD until the report is regenerated")
     N.update(numbers_e())
+    ms, mc = matlab_results()   # supplementary MATLAB/Octave run (matlab/results/*.csv)
+    for tag, key in (("ST", "straight"), ("CO", "compensated")):
+        N[f"MAT_{tag}"] = f"{ms[key]['time_h']} h, {ms[key]['path_km']} km, {ms[key]['energy_kJ']} kJ"
+    N["MAT_DIV"] = f"{float(mc['max_div_per_s']):.0e}".replace("e-0", "e-").replace("e-", "\\times10^{-") + "}"
+    N["MAT_RELDIV"] = f"{float(mc['rel_div']):.0e}".replace("e-0", "e-").replace("e-", "\\times10^{-") + "}"
     cc, bu_ = cfg_vals(); P_ = bu_["polar"]
     tm = 2 * (P_["K_D"] * P_["K_D0"]) ** 0.5 / P_["K_L"]
     N["TANMIN"] = f(tm, 3); N["GMIN"] = f(float(np.degrees(np.arctan(tm))), 1)

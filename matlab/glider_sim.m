@@ -3,7 +3,7 @@
 %   1. builds the hand-set eddy current field (glider_params, eddy_field),
 %   2. checks numerically that it is divergence-free and that u,v = d(psi)/dy, -d(psi)/dx,
 %   3. flies the glider twice (straight-line heading vs current-compensated heading),
-%   4. prints time / path length / energy proxy, writes results/trajectories.csv,
+%   4. prints time / path length / energy proxy, writes results/summary.csv, results/field_check.csv and the trajectory CSVs,
 %   5. draws two figures and saves results/trajectory.png and results/energy_vs_time.png.
 %   Only core functions are used (no toolboxes, no Simulink).
 clear; clc;
@@ -45,6 +45,18 @@ for i = 1:2
     tr = R(i).traj;
     dlmwrite(fullfile(outdir, ['trajectory_' modes{i} '.csv']), tr, 'precision', '%.3f');
 end
+% machine-readable results: read by deliverables/build_report.py, build_deck.py, build_texts.py
+fid = fopen(fullfile(outdir, 'summary.csv'), 'w');
+fprintf(fid, 'heading_law,result,steps,time_h,path_km,energy_kJ\n');
+for i = 1:2
+    fprintf(fid, '%s,%s,%d,%.2f,%.2f,%.2f\n', modes{i}, R(i).reason, R(i).steps, ...
+            R(i).time_s/3600, R(i).path_m/1000, R(i).energy_J/1000);
+end
+fclose(fid);
+fid = fopen(fullfile(outdir, 'field_check.csv'), 'w');
+fprintf(fid, 'max_err_u_mps,max_err_v_mps,max_div_per_s,speed_max_mps,rel_div\n');
+fprintf(fid, '%.2e,%.2e,%.2e,%.3f,%.2e\n', err_u, err_v, max(abs(div(:))), scale, max(abs(div(:))) / (scale / 1000));
+fclose(fid);
 
 % ---- 5. figures ----------------------------------------------------------------------------
 if exist('OCTAVE_VERSION', 'builtin'), more off; end

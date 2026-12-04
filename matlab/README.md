@@ -26,7 +26,7 @@ small-scale check and illustration that the equations are implemented correctly:
 | `simulate_glider.m` | One trajectory: turn-rate limit, RK2 integration, time / path / energy proxy, stop rules. |
 | `glider_sim.m` | **Main script**: checks the field, flies both heading laws, prints table, saves figures + CSVs. |
 | `compare_with_python.py` | Optional: runs the same case with the real Python model and writes `results/python_reference.csv`. |
-| `results/` | `trajectory.png`, `distance_vs_time.png`, trajectory CSVs, `python_reference.csv`. |
+| `results/` | `trajectory.png`, `distance_vs_time.png`, trajectory CSVs, and `summary.csv` / `field_check.csv` (written by `glider_sim.m`; the report, slide and QA text read their numbers from these, via `deliverables/build_all.py`), plus `python_reference.csv` (Python cross-check). |
 | `VIVA_NOTES.md` | 14 likely viva questions about this code, with short honest answers. |
 
 ## How to run
