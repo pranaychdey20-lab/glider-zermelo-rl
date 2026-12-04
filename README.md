@@ -83,6 +83,7 @@ python deliverables/make_demo.py --kind plain --map 10006      # live demo GIF +
 | `docs/` | protocol (`EVAL_PROTOCOL.md`), assumptions, status, paper notes, `MASTER_CHECK.md` |
 | `literature/` | the 30-paper table, abstracts and notes |
 | `deliverables/` | report, slides, study notes, demo script |
+| `matlab/` | small supplementary MATLAB/Octave simulation (see "Supplementary MATLAB simulation" below) |
 
 ## 8. Papers
 Implemented (four): **Leonard and Graver 2001** (glide physics, energy model), **Gunnarson et al. 2021** (observation study, comparison with a global planner), **Mecanna et al. 2025** (a fair local baseline, PPO training recipe), **Johannink et al. 2019** (residual RL). Supporting sources for parameters and calibration, not implemented as methods: **Yang et al. 2022** and **Rudnick and Cole 2011**. All other papers in the table below were only read or used as related work. Details: `docs/WHAT_EACH_PAPER_DID.md`.
@@ -94,6 +95,13 @@ Implemented (four): **Leonard and Graver 2001** (glide physics, energy model), *
 - No validation against a real glider or sea-trial data.
 - One planner with a coarse current map; a better planner, or one with a finer map, would change the gap between planner and RL.
 - RL results are for specific training budgets (2M steps, 3-5 seeds); more tuning or a different method could change them.
+
+## Supplementary MATLAB simulation
+A small add-on, **not part of the project's core method** (the core is the Python planning and RL work above). `matlab/` re-implements the same current-field and glider physics in about 150 lines of MATLAB/Octave: a divergence-free eddy field from a stream function, RK2 integration, and a straight-line against a current-compensated heading law. It is an independent check that the equations are implemented correctly: on the same field, the real Python code gives identical time, path length and energy proxy (36.67 h and 23.17 h), and the two trajectories agree to 0.0005 m. It leaves out RL, the planner, the buoyancy energy model and the evaluation protocol, and the eddy layout is hand-chosen, so it is an illustration, not a result. I ran it with GNU Octave 8.4.0; I did not run it in MATLAB (no licence), although it uses only core functions.
+
+![MATLAB/Octave companion: straight-line and current-compensated paths over a synthetic eddy field](matlab/results/trajectory.png)
+
+Run it: `cd matlab` then `octave --no-gui glider_sim.m` (or `glider_sim` in MATLAB). Details, parameter mapping and viva notes: [matlab/README.md](matlab/README.md).
 
 ## 10. Authorship and further material
 Developed with AI coding assistance under my direction; I ran the experiments and checked the results.
