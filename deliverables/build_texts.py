@@ -50,6 +50,17 @@ md = "# Q&A preparation: 15 likely questions\n\nAnswers are short, written in my
 for i, (q, a) in enumerate(QA, 1):
     md += f"**{i}. {q}**\n\n{a}\n\n"
 md += f"Held-out double gyre (extra): Plain RL (PPO) {pct(gy.success_mean) if gy is not None else TBD} vs planner {pct(gp.success_mean) if gp is not None else TBD}; the double gyre is easier for every method.\n"
+import csv as _csv
+_mref = {r["heading_law"]: r for r in _csv.DictReader(open(ROOT / "matlab" / "results" / "python_reference.csv"))}
+MQA = [
+("Why is there a MATLAB/Octave version when the project is in Python?", "It is a small, independent re-implementation of the same field and kinematics equations in a second language (about 150 lines, folder `matlab/`). If two separate codes give the same numbers, a mistake in either is unlikely. It is a check and an illustration, not the project's main simulator, and it contains no RL, no planner and no buoyancy energy model."),
+("How do you know the MATLAB code is right, and was it run in MATLAB?", f"The same hand-set field, start and goal flown through the real Python code give identical results: straight line {_mref['straight']['time_h']} h, {_mref['straight']['path_km']} km, {_mref['straight']['energy_kJ']} kJ; current-compensated {_mref['compensated']['time_h']} h, {_mref['compensated']['path_km']} km, {_mref['compensated']['energy_kJ']} kJ, and the trajectories agree to 0.0005 m. I ran it with GNU Octave 8.4.0. I did not run it in MATLAB (no licence); it uses only core functions, so it should work, but I have not tested that."),
+("How did you check that the MATLAB current field is divergence-free?", "Central differences with a 1 m step: u and v match the derivatives of the stream function to about 3e-9 m/s and the divergence is about 2e-13 per second on a 51 x 51 grid (3.6e-10 relative to speed per kilometre; the Python test requires 1e-6). It is exact in theory because u = dpsi/dy and v = -dpsi/dx."),
+("The compensated heading wins in your MATLAB figure. Does that show it is better?", "No. The eddy layout was hand-chosen so that both heading laws reach the goal and the effect is visible, and the compensated law uses only the local current and does not always reach the goal (in several other layouts I tried it did not). The valid comparison is the 200-map Python evaluation with confidence intervals."),
+]
+md += "\n## Supplementary MATLAB/Octave simulation: 4 extra questions\n\nThe small add-on in `matlab/` (see `matlab/README.md`; 14 more questions in `matlab/VIVA_NOTES.md`) is supplementary and not the project's core method.\n\n"
+for i, (q, a) in enumerate(MQA, 1):
+    md += f"**M{i}. {q}**\n\n{a}\n\n"
 (DEL / "QA_prep.md").write_text(md)
 
 QA_EXTRA = [
@@ -166,6 +177,7 @@ COV = [  # (report section, keywords in slide titles)
     ("3.4-3.6 PPO, two kinds of RL, residual composition, observation study", ["PPO: objective", "Two kinds of RL", "Residual RL: how", "Training recipe"]),
     ("4.1-4.2 Implementation and evaluation protocol", ["Evaluation protocol"]),
     ("4.3-4.5 Statistics, experiments, parameters", ["Statistics", "Every experiment"]),
+    ("4.6 Supplementary MATLAB/Octave verification (appendix slide, not part of the core talk)", ["Supplementary: MATLAB"]),
     ("5.1 Headline comparison; 5.2 held-out double gyre (first split)", ["Results: the planner", "Appendix A1", "Appendix A2"]),
     ("5.3 Time-energy trade-off", ["Time-energy trade-off: real"]),
     ("5.4 Glide-control diagnosis", ["never used the glide"]),

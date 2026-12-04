@@ -10,7 +10,7 @@ subtitle: "Energy-aware RL navigation of an underwater glider (glider-zermelo-rl
   - 1.0 Honest statement about AI tools; 1.1 The assignment; 1.2 Stage A first simulator and legacy energy model; 1.3 Stage B plain RL, protocol, legacy results; 1.4 Stage C literature work; 1.5 Stage D buoyancy-pump redesign; 1.6 Stage E observation and tuning study; 1.7 Stage F glide diagnosis; 1.8 Stage G residual RL (preliminary and final); 1.9 What failed and why; 1.10 What was dropped or not done (Hayes, Zhang)
 - **Part 2. The technologies in easy words** (Python, NumPy, SciPy, pandas, matplotlib, imageio, Gymnasium, Stable-Baselines3, PyTorch, PPO, Dijkstra / A*, YAML, pytest, bootstrap, git/GitHub, pandoc / python-docx / python-pptx, TensorBoard, ...)
 - **Part 3. How the simulator was built**
-  - 3.1 Currents from a stream function; 3.2 Glider motion and RK2; 3.3 Energy models (legacy and buoyancy); 3.4 Environment (observation, action, reward); 3.5 Controllers (straight, compensated, planner, Plain RL, Residual RL); 3.6 Training recipe; 3.7 Evaluation protocol; 3.8 Code structure; 3.9 How to run and demo
+  - 3.1 Currents from a stream function; 3.2 Glider motion and RK2; 3.3 Energy models (legacy and buoyancy); 3.4 Environment (observation, action, reward); 3.5 Controllers (straight, compensated, planner, Plain RL, Residual RL); 3.6 Training recipe; 3.7 Evaluation protocol; 3.8 Code structure; 3.9 How to run and demo; 3.10 Supplementary MATLAB/Octave simulation (small add-on)
 - **Part 4. How each paper was implemented**
   - 4.1 Leonard & Graver 2001; 4.2 Gunnarson 2021; 4.3 Mecanna 2025; 4.4 Johannink 2019; 4.5 Supporting papers not implemented (Yang, Rudnick & Cole, Hayes, Zhang, Braghin, Jing, Zhou)
 - **Part 5. The 30 papers** (citation, link, group, access, explanation, contribution, abstract)
@@ -576,6 +576,21 @@ python deliverables/make_demo.py --kind plain --map 100000 --field double_gyre -
 - A model only works with the config it was trained with; use `make_demo.py`, which pairs them.
 
 
+
+## 3.10 Supplementary: the small MATLAB/Octave simulation (`matlab/`)
+
+**What it is.** A small add-on, not the project's core method (the core is the Python planning and RL work). About 150 lines of MATLAB/Octave re-implement the same stream-function current field, RK2 kinematics, the straight-line heading and the current-compensated heading, and print time, path length and the legacy energy proxy. It is an independent check in a second language. It has no RL, no planner, no buoyancy energy model and no evaluation protocol. Start with `matlab/README.md` (how to run it, the table mapping every parameter to its Python source, what is left out); `matlab/VIVA_NOTES.md` has 14 exam-style questions. There is one slide (the last one, "Supplementary: MATLAB/Octave check") and a subsection 4.6 in the report.
+
+**Status you must state.** Run and verified with GNU Octave 8.4.0. **Not run in MATLAB** (no licence); it uses only core functions, so it should run, but that is untested. The eddy layout, drift, start and goal are hand-chosen inside the Python parameter ranges; the figure illustrates the physics and is not a statistic.
+
+**What it confirms.** The field is divergence-free (largest divergence 2e-13 per second). On the same inputs the real Python code gives the same results: straight line 36.67 h, 41.31 km, 67.62 kJ; current-compensated 23.17 h, 33.43 km, 43.79 kJ (`matlab/results/python_reference.csv`); trajectories agree to 0.0005 m.
+
+**Four questions you may get about it** (the full list is in `matlab/VIVA_NOTES.md`):
+
+- *Why a MATLAB/Octave version at all?* An independent re-implementation of the same equations in a second language, as a cheap check that nothing is mistyped. It is an illustration, not the main simulator.
+- *How do you know it is right, and did you run it in MATLAB?* Same field, start and goal through the Python code give identical time, path and energy; paths agree to 0.0005 m. Run in Octave 8.4.0; not run in MATLAB, so say "it should work, I have not tested it".
+- *How did you check the divergence?* Central differences with a 1 m step: u and v match the stream-function derivatives to about 3e-9 m/s, divergence about 2e-13 per second (Python test limit 1e-6). Exact in theory because u = dpsi/dy and v = -dpsi/dx.
+- *The compensated heading wins in the figure; does that prove it is better?* No. The layout was hand-chosen so that both reach the goal; the compensated law uses only the local current and did not always reach the goal in other layouts I tried. The real comparison is the 200-map Python evaluation.
 
 # Part 4. HOW EACH PAPER WAS IMPLEMENTED
 

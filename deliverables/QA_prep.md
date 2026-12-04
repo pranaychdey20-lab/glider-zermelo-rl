@@ -63,3 +63,24 @@ Not the idea of RL for gliders (several papers exist). What I can claim is an op
 A residual on the planner (where the gap is: route choice), plain RL retrained with the consistency fix, longer training or a CNN on the map, a per-step glide reward, a forecast-error test, and, only once a glide that depends on the weight is really learned, the multi-objective method of Hayes et al. Calibrate against sea-trial data. My residual-RL result so far: I trained the residual hybrid (rule plus learned correction) in 11 runs of 2M steps (five seeds at the main weight) and evaluated each once on fresh maps 800000 to 800199. At the main weight its weighted cost is slightly below the compensated rule's (J ratio 0.987 (CI [0.972, 1.001]); 9 of 11 runs below 1; success 2.3 points higher). My earlier one-seed result (J ratio 0.970) was the lucky end of this spread and stays preliminary. The hybrid does not beat the planner at any weight (J ratio 1.13 to 1.25; success 32 to 36 points lower) and reaches the goal less often than plain RL (PPO) at the main weight (56.8% against 70.8%). Glide learned: NO. The glide gap of 3.6 degrees between weights 0 and 4 is the rule's own (4.1 degrees) and the learned correction changes it by -0.5 degrees, so I do not claim that either kind of RL learned the glide control. Not done: a residual on the planner, a per-step glide reward, plain RL retrained with the consistency fix, Hayes. Limits: 2-D reduced model, synthetic currents, partly assumed energy model, no real-glider validation, no mission range in km.
 
 Held-out double gyre (extra): Plain RL (PPO) 91.9% vs planner 98.0%; the double gyre is easier for every method.
+
+## Supplementary MATLAB/Octave simulation: 4 extra questions
+
+The small add-on in `matlab/` (see `matlab/README.md`; 14 more questions in `matlab/VIVA_NOTES.md`) is supplementary and not the project's core method.
+
+**M1. Why is there a MATLAB/Octave version when the project is in Python?**
+
+It is a small, independent re-implementation of the same field and kinematics equations in a second language (about 150 lines, folder `matlab/`). If two separate codes give the same numbers, a mistake in either is unlikely. It is a check and an illustration, not the project's main simulator, and it contains no RL, no planner and no buoyancy energy model.
+
+**M2. How do you know the MATLAB code is right, and was it run in MATLAB?**
+
+The same hand-set field, start and goal flown through the real Python code give identical results: straight line 36.67 h, 41.31 km, 67.62 kJ; current-compensated 23.17 h, 33.43 km, 43.79 kJ, and the trajectories agree to 0.0005 m. I ran it with GNU Octave 8.4.0. I did not run it in MATLAB (no licence); it uses only core functions, so it should work, but I have not tested that.
+
+**M3. How did you check that the MATLAB current field is divergence-free?**
+
+Central differences with a 1 m step: u and v match the derivatives of the stream function to about 3e-9 m/s and the divergence is about 2e-13 per second on a 51 x 51 grid (3.6e-10 relative to speed per kilometre; the Python test requires 1e-6). It is exact in theory because u = dpsi/dy and v = -dpsi/dx.
+
+**M4. The compensated heading wins in your MATLAB figure. Does that show it is better?**
+
+No. The eddy layout was hand-chosen so that both heading laws reach the goal and the effect is visible, and the compensated law uses only the local current and does not always reach the goal (in several other layouts I tried it did not). The valid comparison is the 200-map Python evaluation with confidence intervals.
+
