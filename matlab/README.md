@@ -26,8 +26,8 @@ small-scale check and illustration that the equations are implemented correctly:
 | `simulate_glider.m` | One trajectory: turn-rate limit, RK2 integration, time / path / energy proxy, stop rules. |
 | `glider_sim.m` | **Main script**: checks the field, flies both heading laws, prints table, saves figures + CSVs. |
 | `compare_with_python.py` | Optional: runs the same case with the real Python model and writes `results/python_reference.csv`. |
-| `results/` | `trajectory.png`, `distance_vs_time.png`, trajectory CSVs, and `summary.csv` / `field_check.csv` (written by `glider_sim.m`; the report, slide and QA text read their numbers from these, via `deliverables/build_all.py`), plus `python_reference.csv` (Python cross-check). |
-| `VIVA_NOTES.md` | 14 likely viva questions about this code, with short honest answers. |
+| `results/` | `trajectory.png`, `distance_vs_time.png`, trajectory CSVs, and `summary.csv` / `field_check.csv` (written by `glider_sim.m`; the final report and slides read their numbers from these, via `deliverables/build_final_report.py` and `build_final_deck.py`), plus `python_reference.csv` (Python cross-check). |
+| `VIVA_NOTES.md` | Pointer: the 14 viva questions about this code are now in `READABLE/QA_AND_VIVA_PREP.md`, group 18. |
 
 ## How to run
 
@@ -43,7 +43,7 @@ glider_sim
 ```
 It takes a few seconds and writes `results/trajectory.png`, `results/distance_vs_time.png` and
 `results/trajectory_{straight,compensated}.csv`. Optional Python cross-check (needs the project
-installed, see `deliverables/HOWTOUSE.md`):
+installed, see `READABLE/HOWTOUSE.md`):
 ```
 python matlab/compare_with_python.py      # from the repository root
 ```
@@ -137,4 +137,4 @@ by hand so the figure is reproducible (MATLAB/Octave random streams differ from 
 
 ## MATLAB Q&A prep
 
-See `VIVA_NOTES.md` (14 questions with short answers).
+See `READABLE/QA_AND_VIVA_PREP.md`, group 18 (14 questions with short answers, including why Octave and not MATLAB).

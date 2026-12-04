@@ -45,7 +45,7 @@ for i = 1:2
     tr = R(i).traj;
     dlmwrite(fullfile(outdir, ['trajectory_' modes{i} '.csv']), tr, 'precision', '%.3f');
 end
-% machine-readable results: read by deliverables/build_report.py, build_deck.py, build_texts.py
+% machine-readable results: read by deliverables/build_final_report.py, build_final_deck.py (and the older build_report.py, build_deck.py)
 fid = fopen(fullfile(outdir, 'summary.csv'), 'w');
 fprintf(fid, 'heading_law,result,steps,time_h,path_km,energy_kJ\n');
 for i = 1:2

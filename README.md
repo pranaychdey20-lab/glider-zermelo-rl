@@ -8,6 +8,18 @@
 
 *Same validation map. Blue: current-compensated rule. Purple: energy-aware planner. Green: Residual RL (hybrid), the rule plus a small learned correction (final 2M-step model). Higher-quality video files: [Plain RL demo (MP4)](results/figures/e_demo_val10006.mp4), [Residual RL demo (MP4)](results/figures/i2_demo_val10006.mp4). The time and energy of each controller are printed in the side panel of each animation. This is one hand-picked map, not the average; the averages are in the results section.*
 
+## Start here: student documents (`READABLE/`)
+| File | What it is for |
+|---|---|
+| [READABLE/LEARN_THE_PROJECT.md](READABLE/LEARN_THE_PROJECT.md) | Everything in one plain-language file: problem, the full story step by step, the maths with worked examples, every controller, the tools, the objective, the result, the limits. |
+| [READABLE/PAPERS.md](READABLE/PAPERS.md) | All 30 papers (citation, link, verbatim abstract or "not retrieved", relevance) plus a detailed section on the 4 implemented papers. |
+| [READABLE/TALK_SCRIPT.md](READABLE/TALK_SCRIPT.md) | A 2-minute spoken script in two parts: explaining the report, then the presentation and live demo. |
+| [READABLE/QA_AND_VIVA_PREP.md](READABLE/QA_AND_VIVA_PREP.md) | About 90 likely viva questions grouped by topic, with short honest answers (including the MATLAB/Octave questions). |
+| [READABLE/HOWTOUSE.md](READABLE/HOWTOUSE.md) | Tested setup, test, run, demo and MATLAB/Octave commands; what to check before submitting. |
+| [READABLE/University files/](READABLE/University%20files/) | **The final Technical_Report (.docx, .pdf) and Presentation.pptx to submit and present.** The report follows the assignment's seven sections (1 Introduction and literature review, 2 Mathematical modelling, 3 Control strategy, 4 Methodology, 5 Results and discussion, 6 Conclusion, 7 References), and the slides follow the same order. |
+
+The technical reference layer stays in `docs/`: `EVAL_PROTOCOL.md` (pre-registered protocol), `ASSUMPTIONS.md` (every parameter, sourced or assumed), `WHAT_EACH_PAPER_DID.md` (paper-to-code table), `MASTER_CHECK.md` (every claim traced to a results file), `STATUS.md` (current status).
+
 This is my student project on getting an underwater glider from a start point to a goal through a strong, changing ocean current while using little time and little energy (a Zermelo navigation problem). I built a simulator, a physics-informed energy model, two classical controllers, a grid planner and two kinds of reinforcement learning, and compared them on pre-registered map splits. **Everything here is a simulation study. Nothing is validated on a real glider.**
 
 ![Residual RL (hybrid) against the compensated rule, per training seed](results/figures/i2_per_seed.png)
@@ -42,7 +54,7 @@ The full table with the source of every number is in `docs/ASSUMPTIONS.md`.
 5. **Residual RL (hybrid):** the compensated rule proposes the action and PPO learns a small bounded correction on top (Johannink 2019). It is a hybrid, not RL from scratch.
 
 ## 5. Results (all simulation, held-out fresh maps, evaluated once)
-**Legacy model (my first model), 200 test maps:** straight line 65.5%, planner 95.0%, PPO 80.4 +/- 2.7% success. RL clearly beat the naive heading but not the planner; see `docs/HANDOFF.md` for the caveats.
+**Legacy model (my first model), 200 test maps:** straight line 65.5%, planner 95.0%, PPO 80.4 +/- 2.7% success. RL clearly beat the naive heading but not the planner.
 
 **Buoyancy model, fresh maps 500000-500199 (observation study)**, success rate:
 
@@ -70,7 +82,7 @@ pytest -q                       # 72 tests, about 15 seconds
 python run_all.py               # rebuilds all tables, figures and GIFs from the saved results (about 1 minute)
 python deliverables/make_demo.py --kind plain --map 10006      # live demo GIF + MP4 -> results/figures/my_demo.*
 ```
-`run_all.py` does not train anything and leaves the tracked result files unchanged. Training and re-evaluation are separate and slow (`scripts/*_train.py`, `scripts/*_analyze.py`; see `HOWTOUSE.md`, which also has Windows commands and a 2-minute demo script). Any parameter can be overridden with `--set a.b=value`.
+`run_all.py` does not train anything and leaves the tracked result files unchanged. Training and re-evaluation are separate and slow (`scripts/*_train.py`, `scripts/*_analyze.py`; see `READABLE/HOWTOUSE.md`, which also has Windows commands, the MATLAB/Octave command and a demo walkthrough). Any parameter can be overridden with `--set a.b=value`.
 
 ## 7. Repository structure
 | path | content |
@@ -82,7 +94,8 @@ python deliverables/make_demo.py --kind plain --map 10006      # live demo GIF +
 | `results/` | raw per-episode CSVs, summaries, figures, demo trajectories, committed models |
 | `docs/` | protocol (`EVAL_PROTOCOL.md`), assumptions, status, paper notes, `MASTER_CHECK.md` |
 | `literature/` | the 30-paper table, abstracts and notes |
-| `deliverables/` | report, slides, study notes, demo script |
+| `READABLE/` | student documents and, in `University files/`, the final report and slides |
+| `deliverables/` | build scripts for the report and slides, demo script and demo clips, and the older full-length report and deck (superseded by `READABLE/University files/`) |
 | `matlab/` | small supplementary MATLAB/Octave simulation (see "Supplementary MATLAB simulation" below) |
 
 ## 8. Papers
@@ -101,12 +114,12 @@ A small add-on, **not part of the project's core method** (the core is the Pytho
 
 ![MATLAB/Octave companion: straight-line and current-compensated paths over a synthetic eddy field](matlab/results/trajectory.png)
 
-Run it: `cd matlab` then `octave --no-gui glider_sim.m` (or `glider_sim` in MATLAB). Details, parameter mapping and viva notes: [matlab/README.md](matlab/README.md).
+Run it: `cd matlab` then `octave --no-gui glider_sim.m` (or `glider_sim` in MATLAB). Details and parameter mapping: [matlab/README.md](matlab/README.md); viva questions: `READABLE/QA_AND_VIVA_PREP.md` group 18.
 
 ## 10. Authorship and further material
 Developed with AI coding assistance under my direction; I ran the experiments and checked the results.
 
-The written report, slides and study notes are in `deliverables/`; `HOWTOUSE.md` explains how to run and demonstrate the simulation.
+The final report and slides are in `READABLE/University files/` (submit these); the study documents are in `READABLE/`; `READABLE/HOWTOUSE.md` explains how to run and demonstrate the simulation.
 
 ## 11. References
 (from `literature/papers_table.md`; links to the paper pages)

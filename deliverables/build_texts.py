@@ -1,4 +1,8 @@
-"""Write talk_60s.md, QA_prep.md and STUDY_GUIDE.md (first person); every number comes from results/ via build_report.numbers()."""
+"""SUPERSEDED: this used to write talk_60s.md, QA_prep.md and STUDY_GUIDE.md. Those were merged into READABLE/ (TALK_SCRIPT.md,
+QA_AND_VIVA_PREP.md, LEARN_THE_PROJECT.md), which are maintained by hand. Kept for reference; it exits unless run with --force."""
+import sys
+if "--force" not in sys.argv:
+    sys.exit("build_texts.py is superseded by READABLE/; nothing written (use --force to run the old generator)")
 from common import *
 import build_report as BR
 b = B(); N = BR.numbers(); pct = BR.pct

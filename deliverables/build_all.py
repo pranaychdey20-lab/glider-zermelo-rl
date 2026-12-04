@@ -28,9 +28,7 @@ def main():
     run([py, str(HERE / "report" / "make_reference.py")])
     run([py, str(HERE / "build_report.py")])
     run([py, str(HERE / "build_deck.py")])
-    run([py, str(HERE / "build_texts.py")])
-    shutil.copy(ROOT / "HOWTOUSE.md", HERE / "HOWTOUSE.md")
-    print("done: see deliverables/ (Technical_Report.docx/.pdf, Presentation.pptx, talk_60s.md, QA_prep.md, HOWTOUSE.md)")
+    print("done: older full-length report and deck in deliverables/; the final versions are built by build_final_report.py and build_final_deck.py into READABLE/University files/")
 
 
 if __name__ == "__main__":
